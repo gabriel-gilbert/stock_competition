@@ -11,7 +11,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r requirements-dev.txt
-      - run: pytest -q engine/tests --ignore=engine/tests/db
+      - run: pytest -q engine/tests --ignore=engine/tests/db  # live checks skip themselves
       - run: python -m engine.demo
 
   db-tests:
@@ -30,3 +30,26 @@ jobs:
       - run: python -m engine.db.local_env
       - run: python -m engine.db.seed_demo
       - run: pytest -q engine/tests/db
+
+  # Full live rehearsal of the daily job on GitHub's own servers: real Yahoo / ECB / Treasury data
+  # into a throwaway local Supabase. Shows that the free sources also work from GitHub's network.
+  live-market-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.2.0
+      - run: supabase start -x studio,imgproxy,inbucket,edge-runtime,logflare,vector,realtime,storage-api,supavisor
+      - run: pip install -r requirements-dev.txt
+      - run: python -m engine.db.local_env
+      - run: RUN_LIVE=1 pytest -q engine/tests/test_live_sources.py
+      - run: python -m engine.db.securities add AAPL NVDA 000660.KS 005930.KS 2330.TW MC.PA SPY SSO:LEVERAGED_ETF
+      - run: python -m engine.db.daily
+      - name: Show what was stored
+        run: python -m engine.db.securities list | tee -a "$GITHUB_STEP_SUMMARY"

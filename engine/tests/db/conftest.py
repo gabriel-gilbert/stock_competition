@@ -71,17 +71,17 @@ def load_market(c, market) -> None:
             c.execute("insert into public.exchange_holidays values (%s,%s) on conflict do nothing", [mic, d])
     with c.cursor() as cur:
         for s in market.securities.values():
-            cur.execute("insert into public.securities (id, symbol, mic, currency, name, kind, eligible) "
-                        "values (%s,%s,%s,%s,%s,%s,%s) on conflict (id) do nothing",
+            cur.execute("insert into public.securities (id, symbol, mic, currency, name, kind, eligible, feed) "
+                        "values (%s,%s,%s,%s,%s,%s,%s,'TEST') on conflict (id) do nothing",
                         [s.id, s.symbol, s.mic, s.currency, s.name, s.kind.value, s.eligible])
         cur.executemany("insert into public.prices (security_id, date, close, adj_close, source) values (%s,%s,%s,%s,%s) "
                         "on conflict do nothing",
                         [[b.security_id, b.date, b.close, b.adj_close, b.source]
                          for sid in market.securities for b in market.bars(sid)])
-        cur.executemany("insert into public.fx_rates (currency, date, usd_per_unit, source) values (%s,%s,%s,%s) "
+        cur.executemany("insert into public.fx_rates (dataset, currency, date, usd_per_unit, source) values ('TEST',%s,%s,%s,%s) "
                         "on conflict do nothing",
                         [[r.currency, r.date, r.usd_per_unit, r.source] for ccy in market._fx for r in market._fx[ccy]])
-        cur.executemany("insert into public.risk_free_rates (date, annual_rate, source) values (%s,%s,%s) "
+        cur.executemany("insert into public.risk_free_rates (dataset, date, annual_rate, source) values ('TEST',%s,%s,%s) "
                         "on conflict do nothing", [[r.date, r.annual_rate, r.source] for r in market._rf])
         cur.executemany("insert into public.corporate_actions (id, security_id, kind, ex_date, amount, currency, ratio, source) "
                         "values (%s,%s,%s,%s,%s,%s,%s,%s) on conflict do nothing",
@@ -94,7 +94,7 @@ def load_market(c, market) -> None:
 
 def create_competition(c, settings, windows=(), slug=None) -> tuple[str, dict[str, str]]:
     slug = slug or f"t-{uuid.uuid4().hex[:10]}"
-    cid = str(c.execute("insert into public.competitions (slug, name) values (%s, 'Test') returning id",
+    cid = str(c.execute("insert into public.competitions (slug, name, dataset) values (%s, 'Test', 'TEST') returning id",
                         [slug]).fetchone()["id"])
     c.execute("insert into public.competition_settings (competition_id, version, launch_date, initial_deadline, "
               "end_date, starting_capital, max_holdings, max_position_weight, fractional_shares, transaction_cost_bps, "

@@ -1,0 +1,30 @@
+name: Weekly database backup
+# Supabase's free plan has no automatic backups. Every Sunday this saves a compressed copy of the
+# competition data as a private GitHub artifact, kept for 90 days.
+on:
+  schedule:
+    - cron: "0 20 * * 0"
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Dump the database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "DATABASE_URL secret is not set yet. Nothing to back up." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          docker run --rm -e PGURL="$DATABASE_URL" postgres:17 \
+            sh -c 'pg_dump "$PGURL" --schema=public --no-owner --no-privileges' | gzip > "backup-$(date -u +%F).sql.gz"
+          ls -lh backup-*.sql.gz | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: database-backup
+          path: backup-*.sql.gz
+          retention-days: 90
+          if-no-files-found: ignore

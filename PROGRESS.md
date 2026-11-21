@@ -2,6 +2,15 @@
 
 Newest entries first.
 
+## 2026-11-21 · branch: feature/engine-core (milestone 3)
+- Real market data. Yahoo provider: closes, dividends, splits and ETF distributions, rebuilt as as-traded prices, unfinished bars ignored, pence converted. ECB FX via Frankfurter (Yahoo fallback for TWD). US Treasury 13-week bill as the risk-free rate (FRED fallback; FRED was unreachable). Exchange calendars for holidays and early closes.
+- Updater `engine/db/market_update.py`: one transaction per security, a 10-day re-check window, corrections ≤ 10% applied with history and recompute, larger ones held for an admin, suspicious-move and adjusted-close checks, accepted gaps after 4 days. Global data exceptions for admins.
+- Admin tool `engine/db/securities.py` (refuses crypto and futures). `engine/db/daily.py` = download + valuation of REAL competitions.
+- GitHub Actions: `daily.yml` (08:30 Beijing, Tue–Sat, one retry), `backup.yml` (weekly pg_dump artifact), `add-securities.yml` (for organizers), plus a CI `live-market-data` job running everything on GitHub's servers.
+- Found and fixed: synthetic FX colliding with real ECB rates (now `competitions.dataset`), and fake test tickers that are real Yahoo tickers (now `securities.feed`). The large-revision safeguard caught the latter before anything was overwritten.
+- Verified: real download of 9 securities (2,191 closes, 31 dividends/splits, 1,000 FX rates, 245 risk-free rates, 0 failures). A trial competition on real data: the NAV matches an independent recalculation exactly. 186 tests plus 11 live checks pass. Deliberate-bug checks on market data: 5/5 caught.
+- Next: milestone 4 (website), then milestone 5 (go online and merge to main so the schedule runs). Nothing merged into main (user's request).
+
 ## 2026-11-21 · branch: feature/engine-core (milestone 2)
 - Installed the Supabase CLI and ran Supabase locally with Docker (free, nothing online yet).
 - Database schema with 27 tables and 4 migrations: competitions and versioned settings, participants, invites, windows, exchanges, securities, prices (with revision history), FX, risk-free rate, corporate actions, orders, executions, the append-only ledger, NAV (with history), stats, leaderboards, audit log, data exceptions, recompute requests and job runs.

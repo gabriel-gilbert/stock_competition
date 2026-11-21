@@ -59,7 +59,7 @@ def load_settings(conn: psycopg.Connection, competition_id: str) -> CompetitionS
     )
 
 
-def load_market(conn: psycopg.Connection) -> MarketData:
+def load_market(conn: psycopg.Connection, dataset: str = "REAL") -> MarketData:
     early: dict[str, dict] = {}
     for r in conn.execute("select * from public.exchange_early_closes"):
         early.setdefault(r["mic"], {})[r["date"]] = r["close_time"]
@@ -70,9 +70,9 @@ def load_market(conn: psycopg.Connection) -> MarketData:
     prices = [PriceBar(r["security_id"], r["date"], r["close"], r["adj_close"], r["source"], r["fetched_at"])
               for r in conn.execute("select * from public.prices order by security_id, date")]
     fx = [FxRate(r["currency"], r["date"], r["usd_per_unit"], r["source"])
-          for r in conn.execute("select * from public.fx_rates order by currency, date")]
+          for r in conn.execute("select * from public.fx_rates where dataset = %s order by currency, date", [dataset])]
     rf = [RiskFreeRate(r["date"], r["annual_rate"], r["source"])
-          for r in conn.execute("select * from public.risk_free_rates order by date")]
+          for r in conn.execute("select * from public.risk_free_rates where dataset = %s order by date", [dataset])]
     actions = [CorporateAction(r["id"], r["security_id"], ActionKind(r["kind"]), r["ex_date"], r["amount"],
                                r["currency"], r["ratio"], r["source"])
                for r in conn.execute("select * from public.corporate_actions")]
@@ -81,7 +81,10 @@ def load_market(conn: psycopg.Connection) -> MarketData:
         holidays.setdefault(r["mic"], set()).add(r["date"])
     through = {r["security_id"]: r["fetched_through"]
                for r in conn.execute("select * from public.price_fetch_status where fetched_through is not null")}
-    return MarketData(exchanges, securities, prices, fx, rf, actions, through, holidays)
+    no_trade: dict[str, set] = {}
+    for r in conn.execute("select * from public.security_no_trade_days"):
+        no_trade.setdefault(r["security_id"], set()).add(r["date"])
+    return MarketData(exchanges, securities, prices, fx, rf, actions, through, holidays, no_trade)
 
 
 def _holding_from_json(h: dict) -> HoldingValue:
@@ -111,7 +114,8 @@ def _problem_from_json(p: dict, pid: str) -> DataException:
 
 def load_competition(conn: psycopg.Connection, competition_id: str) -> Loaded:
     settings = load_settings(conn, competition_id)
-    market = load_market(conn)
+    dataset = conn.execute("select dataset from public.competitions where id = %s", [competition_id]).fetchone()["dataset"]
+    market = load_market(conn, dataset)
     windows = [TradingWindow(str(r["id"]), r["opens_at"], r["closes_at"], r["designated_date"])
                for r in conn.execute("select * from public.trading_windows where competition_id = %s",
                                      [competition_id])]
@@ -254,7 +258,7 @@ def save_results(conn: psycopg.Connection, loaded: Loaded, result: DailyResult) 
     for x in seen.values():
         conn.execute(
             "insert into public.data_exceptions (competition_id, kind, security_id, date, participant_id, message) "
-            "values (%s,%s,%s,%s,%s,%s) on conflict (competition_id, kind, coalesce(security_id, ''), "
+            "values (%s,%s,%s,%s,%s,%s) on conflict (coalesce(competition_id::text, ''), kind, coalesce(security_id, ''), "
             "coalesce(date, '1900-01-01'), coalesce(participant_id::text, '')) where status = 'OPEN' "
             "do update set last_seen = now(), occurrences = data_exceptions.occurrences + 1, message = excluded.message",
             [cid, x.kind, x.security_id, x.date, x.participant_id, x.message])

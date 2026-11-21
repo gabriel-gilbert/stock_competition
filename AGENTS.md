@@ -3,13 +3,13 @@
 ## Goal
 A secure, automated virtual stock trading competition for the Fudan University EMF program (working title: **Fudan EMF Global Investment Challenge**). Roughly 20–50 students each get USD 1,000,000 of virtual capital and trade real global stocks and ETFs at real closing prices: an initial portfolio, then one trading window per month. The system calculates daily NAV, volatility, Sharpe ratios and three leaderboards automatically. Two student organizers administer it. Everything must be free: no paid services, only the AI agents we already have.
 
-Full brief: the organizers' plan, revised in the session of 2026-11-21. Calculation rules: `docs/CONVENTIONS.md`. Security model: `docs/SECURITY.md`.
+Full brief: the organizers' plan, revised in the session of 2026-11-21. Calculation rules: `docs/CONVENTIONS.md`. Security model: `docs/SECURITY.md`. Data sources and checks: `docs/MARKET_DATA.md`.
 
 ## Stack
 - **Engine (Python 3.13, standard library only)** in `engine/`: ledger, order execution, dividends/splits, FX, NAV, statistics, leaderboards. Exact `Decimal` math.
 - **Database + login: Supabase free tier** (Postgres + Auth + row-level security). Schema, security rules and the student/admin functions are in `supabase/migrations/`. The engine ↔ database bridge, daily job and demo seed are in `engine/db/`. Driver: `psycopg`. *Milestone 2: done locally.*
-- **Market data: yfinance** (prices, dividends, splits), **Frankfurter/ECB** (FX), **FRED DTB3** (risk-free rate), behind a provider interface (`engine/providers/base.py`). *Milestone 3.*
-- **Scheduled jobs: GitHub Actions** (daily data + valuation, weekly backup). *Milestone 3.*
+- **Market data:** yfinance (prices, dividends, splits), ECB via Frankfurter (FX, with Yahoo fallback for TWD), US Treasury 13-week bill (risk-free; FRED fallback), and `exchange_calendars` (holidays, early closes). Providers are in `engine/providers/`; the updater is `engine/db/market_update.py`. *Milestone 3: done.*
+- **Scheduled jobs: GitHub Actions:** `daily.yml` (08:30 Beijing, Tue–Sat: data + valuation), `backup.yml` (weekly), `add-securities.yml` (organizers add symbols). They only run from `main` and once the `DATABASE_URL` secret exists (milestone 5).
 - **Website: Next.js + TypeScript + Tailwind on Vercel Hobby (free).** *Milestone 4.*
 
 ## How to run
@@ -24,7 +24,11 @@ supabase start              # local Supabase: database, logins, web API
 python -m engine.db.local_env   # writes local connection settings into .env (never committed)
 supabase db reset           # rebuild the database from supabase/migrations/
 python -m engine.db.seed_demo   # fill it with the demo (Alice, Ben, Chen, Divya; admins admin1/admin2)
-python -m engine.db.jobs --date 2026-04-30   # run the daily job by hand
+python -m engine.db.jobs --date 2026-04-30   # run the daily valuation job by hand
+python -m engine.db.securities add AAPL 005930.KS SSO:LEVERAGED_ETF   # add real securities (refuses crypto/futures)
+python -m engine.db.market_update --since 2025-12-01   # download real prices/FX/rates (backfill)
+python -m engine.db.daily   # what GitHub runs every morning: download + valuation of REAL competitions
+RUN_LIVE=1 pytest engine/tests/test_live_sources.py   # check the free data sources are reachable
 pytest                      # all tests (database tests are skipped if Supabase isn't running)
 supabase stop               # stop it when done (data is kept)
 ```
@@ -46,11 +50,16 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 - When checking `proconfig` for `search_path`, use `'search_path=""' = any(proconfig)`, not a LIKE on the text form (it is escaped).
 - Supabase views without `security_invoker = true` bypass RLS. Only the deliberate `public_performance` / `public_nav_series` views do this, and they expose safe columns only.
 - Keep the demo scenario as data (`engine/demo.py`) so the database seed replays exactly the same events. The parity test then compares to the cent.
+- Fake and real data must be separated by an explicit label, not by naming. The demo's synthetic FX collided with real ECB rates, and fake test tickers ("AAA") are real Yahoo tickers. Hence `competitions.dataset` and `securities.feed`.
+- Yahoo's `Close` is split-adjusted backwards. Always rebuild as-traded prices (multiply by later splits). Verified against NVDA's 2024 10:1 split (1208.88 → 120.89).
+- Free sources have gaps (KRX 2026-07-17, TSMC 2026-07-10). Never wait forever: accept old gaps after a grace period, and flag them.
+- Tests that commit data (race test, API test) leave traces. Any comparison test must filter by time or by data set.
+- FRED was unreachable from this network, but the US Treasury site worked. Always keep a fallback source.
 
 ## Current state
-- **Done:** Project setup. Milestone 1, the financial engine (`engine/`, 53 tests, demo). Milestone 2, the database (`supabase/migrations/`, `engine/db/`, 112 database tests, demo seed matching the engine to the cent). Everything is local; there is no online Supabase project yet.
-- **In progress:** nothing (branch: `feature/engine-core`, which holds milestones 1 + 2; the user asked NOT to merge into main yet)
-- **Next:** Milestone 4, the website (`feature/web-app`), talking to local Supabase with real demo logins (plan kept in the session plan file), or milestone 3, real market data + GitHub Actions schedule (`feature/market-data-jobs`). The user decides.
+- **Done:** Project setup. Milestone 1, the engine. Milestone 2, the database and security. Milestone 3, real market data (Yahoo/ECB/Treasury/calendars), automatic checks, admin tool for securities, GitHub Actions daily/backup/add-securities, and a live CI rehearsal. 186 tests, plus 11 live checks (`RUN_LIVE=1`). A real-data trial competition matched an independent NAV recalculation exactly. Everything is local; there is no online database yet.
+- **In progress:** nothing (branch: `feature/engine-core` holds milestones 1–3; the user asked NOT to merge into main yet)
+- **Next:** Milestone 4, the website (`feature/web-app`, plan kept in the session plan file). Then milestone 5: online Supabase + Vercel, the `DATABASE_URL` GitHub secret, and merging to main so the schedule runs.
 - **Later milestones:** 5 `feature/deploy-docs` (online Supabase + Vercel).
 
 ## Decisions
@@ -73,3 +82,12 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 | 2026-11-21 | Classmates see performance but not holdings by default (`holdings_visibility`); leaderboard requires login (`leaderboard_public = false`) | Privacy of student names and strategies; both are settings |
 | 2026-11-21 | Join = invite code + admin approval; the starting capital is credited on approval | Free-tier email limits; organizers control who plays |
 | 2026-11-21 | Launch date, deadline, starting capital and launch price rule are locked after the deadline; windows can only be created for the future | Fairness: rules can't change mid-game |
+| 2026-11-21 | Milestone 3 also on `feature/engine-core`, nothing merged | User's instruction |
+| 2026-11-21 | Risk-free = US Treasury 13-week bill, coupon equivalent (FRED DTB3 as fallback) | Official source, annualized yield. FRED was unreachable here |
+| 2026-11-21 | FX = ECB reference rates, Yahoo `XXXUSD=X` only for currencies the ECB lacks (TWD) | Official and free; one consistent convention |
+| 2026-11-21 | Store as-traded closes (undo Yahoo's split adjustment); a close only counts 2 h after the official close | Matches the share ledger; no unfinished intraday prices |
+| 2026-11-21 | Corrections ≤ 10% are auto-applied with history + recompute; bigger ones need an admin | Minimal admin work without silently rewriting history |
+| 2026-11-21 | Missing sessions: orders wait; after 4 days the gap is accepted (inferred exchange holiday or security no-trade day) and flagged | Competition never stalls on a free-data gap |
+| 2026-11-21 | `securities.feed` (YAHOO/SYNTHETIC/TEST) and `competitions.dataset` (REAL/SYNTHETIC/TEST) | Demo/test data can never be downloaded over or mixed with real data |
+| 2026-11-21 | Daily schedule 00:30 UTC Tue–Sat with one automatic retry; weekly pg_dump artifact (90 days) | After New York closes; free; Supabase free tier has no backups |
+| 2026-11-21 | Securities are curated by organizers (`add-securities` workflow / CLI), not free text by students | Unsupported instruments are refused before anyone can order them |

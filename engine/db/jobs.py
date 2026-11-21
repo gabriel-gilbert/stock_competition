@@ -50,7 +50,8 @@ def run_job(conn: psycopg.Connection, competition_id: str, d: date, now: Optiona
             requests = conn.execute("select * from public.recompute_requests where competition_id = %s "
                                     "and processed_at is null order by id for update", [competition_id]).fetchall()
             for r in requests:
-                loaded.comp.recompute_from(r["from_date"], actor=str(r["requested_by"]), reason=r["reason"], now=now)
+                loaded.comp.recompute_from(r["from_date"], actor=str(r["requested_by"] or "system"),
+                                           reason=r["reason"], now=now)
             result = loaded.comp.run_daily(d, now)
             counts = save_results(conn, loaded, result)
             if requests:

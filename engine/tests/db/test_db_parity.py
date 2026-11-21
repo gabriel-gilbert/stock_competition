@@ -169,7 +169,8 @@ def test_seeded_demo_matches_in_memory_demo():
             "on p.id = n.participant_id where p.competition_id = %s", [cid])}
         db_orders = sorted((r["display_name"], r["security_id"], r["side"], r["status"]) for r in c.execute(
             "select p.display_name, o.security_id, o.side, o.status from public.orders o join public.participants p "
-            "on p.id = o.participant_id where p.competition_id = %s and not p.is_benchmark", [cid]))
+            "on p.id = o.participant_id where p.competition_id = %s and not p.is_benchmark "
+            "and o.submitted_at <= %s", [cid, demo.job_time(demo.END)]))  # ignore later API-test orders
     mem = demo.run_demo(verbose=False)
     lb = mem.run_daily(demo.END, demo.job_time(demo.END)).leaderboard
     assert set(db_lb) == {r.name for r in lb}

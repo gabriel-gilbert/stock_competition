@@ -1,0 +1,30 @@
+name: Add tradable securities
+# For organizers: GitHub -> Actions -> "Add tradable securities" -> Run workflow, then type the
+# Yahoo symbols. Unsupported symbols (crypto, futures, unknown exchanges...) are refused.
+on:
+  workflow_dispatch:
+    inputs:
+      symbols:
+        description: "Yahoo symbols separated by spaces, e.g. AAPL 005930.KS 2330.TW MC.PA SSO:LEVERAGED_ETF"
+        required: true
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Add and download history
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SYMBOLS: ${{ inputs.symbols }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "DATABASE_URL secret is not set yet."; exit 1; fi
+          # shellcheck disable=SC2086
+          python -m engine.db.securities add $SYMBOLS | tee -a "$GITHUB_STEP_SUMMARY"
+          python -m engine.db.market_update | tee -a "$GITHUB_STEP_SUMMARY"

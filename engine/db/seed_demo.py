@@ -75,17 +75,17 @@ def seed(conn: psycopg.Connection) -> str:
             conn.execute("insert into public.exchanges (mic, name, tz, close_time) values (%s,%s,%s,%s) "
                          "on conflict do nothing", [e.mic, e.name, e.tz, e.close_time])
         for sec in market.securities.values():
-            conn.execute("insert into public.securities (id, symbol, mic, currency, name, kind, eligible) "
-                         "values (%s,%s,%s,%s,%s,%s,%s)",
+            conn.execute("insert into public.securities (id, symbol, mic, currency, name, kind, eligible, feed) "
+                         "values (%s,%s,%s,%s,%s,%s,%s,'SYNTHETIC')",
                          [sec.id, sec.symbol, sec.mic, sec.currency, sec.name, sec.kind.value, sec.eligible])
         with conn.cursor() as cur:
             cur.executemany("insert into public.prices (security_id, date, close, adj_close, source) values (%s,%s,%s,%s,%s)",
                             [[b.security_id, b.date, b.close, b.adj_close, b.source]
                              for sid in market.securities for b in market.bars(sid)])
-            cur.executemany("insert into public.fx_rates (currency, date, usd_per_unit, source) values (%s,%s,%s,%s)",
+            cur.executemany("insert into public.fx_rates (dataset, currency, date, usd_per_unit, source) values ('SYNTHETIC',%s,%s,%s,%s)",
                             [[r.currency, r.date, r.usd_per_unit, r.source]
                              for ccy in market._fx for r in market._fx[ccy]])  # noqa: SLF001
-            cur.executemany("insert into public.risk_free_rates (date, annual_rate, source) values (%s,%s,%s)",
+            cur.executemany("insert into public.risk_free_rates (dataset, date, annual_rate, source) values ('SYNTHETIC',%s,%s,%s)",
                             [[r.date, r.annual_rate, r.source] for r in market._rf])  # noqa: SLF001
             cur.executemany("insert into public.corporate_actions (id, security_id, kind, ex_date, amount, currency, ratio, source) "
                             "values (%s,%s,%s,%s,%s,%s,%s,%s)",
@@ -94,7 +94,7 @@ def seed(conn: psycopg.Connection) -> str:
             cur.executemany("insert into public.price_fetch_status (security_id, fetched_through) values (%s,%s)",
                             [[sid, d] for sid, d in market.fetched_through.items()])
 
-        cid = str(conn.execute("insert into public.competitions (slug, name) values (%s, %s) returning id",
+        cid = str(conn.execute("insert into public.competitions (slug, name, dataset) values (%s, %s, 'SYNTHETIC') returning id",
                                [DEMO_SLUG, "EMF Global Investment Challenge (DEMO, synthetic data)"]).fetchone()["id"])
         conn.execute(
             "insert into public.competition_settings (competition_id, version, launch_date, initial_deadline, end_date, "

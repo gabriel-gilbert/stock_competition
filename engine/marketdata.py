@@ -28,6 +28,7 @@ class MarketData:
         actions: Iterable[CorporateAction] = (),
         fetched_through: Optional[dict[str, date]] = None,
         holidays: Optional[dict[str, set[date]]] = None,
+        no_trade: Optional[dict[str, set[date]]] = None,
     ) -> None:
         self.exchanges = {e.mic: e for e in exchanges}
         self.securities = {s.id: s for s in securities}
@@ -44,6 +45,8 @@ class MarketData:
         # Last date for which the provider has delivered complete data, per security.
         self.fetched_through: dict[str, date] = dict(fetched_through or {})
         self.holidays: dict[str, set[date]] = {k: set(v) for k, v in (holidays or {}).items()}
+        # accepted gaps for one security (suspension / provider never delivered a close)
+        self.no_trade: dict[str, set[date]] = {k: set(v) for k, v in (no_trade or {}).items()}
         for b in prices:
             self.add_price(b)
         for r in fx_rates:
@@ -138,6 +141,10 @@ class MarketData:
 
     def is_holiday(self, mic: str, d: date) -> bool:
         return d in self.holidays.get(mic, set())
+
+    def is_closed(self, security_id: str, d: date) -> bool:
+        """No close is expected for this security on d (exchange holiday or accepted gap)."""
+        return self.is_holiday(self.securities[security_id].mic, d) or d in self.no_trade.get(security_id, set())
 
     def fx_rate(self, currency: str, d: date) -> Optional[FxRate]:
         """Latest FX rate dated on or before d. USD is always exactly 1."""

@@ -19,20 +19,20 @@ SOURCE = "SYNTHETIC"
 
 # (id, symbol, mic, currency, name, kind, start price)
 UNIVERSE = [
-    ("SYN:AAPL", "AAPL", "XNAS", "USD", "Apple (synthetic)", SecurityKind.EQUITY, "190.00"),
-    ("SYN:NVDA", "NVDA", "XNAS", "USD", "NVIDIA (synthetic)", SecurityKind.EQUITY, "120.00"),
-    ("SYN:MSFT", "MSFT", "XNAS", "USD", "Microsoft (synthetic)", SecurityKind.EQUITY, "420.00"),
-    ("SYN:000660", "000660.KS", "XKRX", "KRW", "SK Hynix (synthetic)", SecurityKind.EQUITY, "180000"),
-    ("SYN:005930", "005930.KS", "XKRX", "KRW", "Samsung Electronics (synthetic)", SecurityKind.EQUITY, "75000"),
-    ("SYN:2330", "2330.TW", "XTAI", "TWD", "TSMC (synthetic)", SecurityKind.EQUITY, "950.00"),
-    ("SYN:MC", "MC.PA", "XPAR", "EUR", "LVMH (synthetic)", SecurityKind.EQUITY, "700.00"),
-    ("SYN:7203", "7203.T", "XTKS", "JPY", "Toyota (synthetic)", SecurityKind.EQUITY, "2800"),
-    ("SYN:SPY", "SPY", "ARCX", "USD", "S&P 500 ETF (synthetic)", SecurityKind.ETF, "550.00"),
-    ("SYN:VEA", "VEA", "ARCX", "USD", "Developed ex-US ETF (synthetic)", SecurityKind.ETF, "50.00"),
-    ("SYN:VWO", "VWO", "ARCX", "USD", "Emerging markets ETF (synthetic)", SecurityKind.ETF, "45.00"),
-    ("SYN:BND", "BND", "XNAS", "USD", "Bond ETF (synthetic)", SecurityKind.ETF, "72.00"),
-    ("SYN:SSO", "SSO", "ARCX", "USD", "2x S&P 500 ETF (synthetic)", SecurityKind.LEVERAGED_ETF, "85.00"),
-    ("SYN:TQQQ", "TQQQ", "XNAS", "USD", "3x Nasdaq-100 ETF (synthetic)", SecurityKind.LEVERAGED_ETF, "70.00"),
+    ("SYN:AAPL", "SYN-AAPL", "XNAS", "USD", "Apple (synthetic)", SecurityKind.EQUITY, "190.00"),
+    ("SYN:NVDA", "SYN-NVDA", "XNAS", "USD", "NVIDIA (synthetic)", SecurityKind.EQUITY, "120.00"),
+    ("SYN:MSFT", "SYN-MSFT", "XNAS", "USD", "Microsoft (synthetic)", SecurityKind.EQUITY, "420.00"),
+    ("SYN:000660", "SYN-000660.KS", "XKRX", "KRW", "SK Hynix (synthetic)", SecurityKind.EQUITY, "180000"),
+    ("SYN:005930", "SYN-005930.KS", "XKRX", "KRW", "Samsung Electronics (synthetic)", SecurityKind.EQUITY, "75000"),
+    ("SYN:2330", "SYN-2330.TW", "XTAI", "TWD", "TSMC (synthetic)", SecurityKind.EQUITY, "950.00"),
+    ("SYN:MC", "SYN-MC.PA", "XPAR", "EUR", "LVMH (synthetic)", SecurityKind.EQUITY, "700.00"),
+    ("SYN:7203", "SYN-7203.T", "XTKS", "JPY", "Toyota (synthetic)", SecurityKind.EQUITY, "2800"),
+    ("SYN:SPY", "SYN-SPY", "ARCX", "USD", "S&P 500 ETF (synthetic)", SecurityKind.ETF, "550.00"),
+    ("SYN:VEA", "SYN-VEA", "ARCX", "USD", "Developed ex-US ETF (synthetic)", SecurityKind.ETF, "50.00"),
+    ("SYN:VWO", "SYN-VWO", "ARCX", "USD", "Emerging markets ETF (synthetic)", SecurityKind.ETF, "45.00"),
+    ("SYN:BND", "SYN-BND", "XNAS", "USD", "Bond ETF (synthetic)", SecurityKind.ETF, "72.00"),
+    ("SYN:SSO", "SYN-SSO", "ARCX", "USD", "2x S&P 500 ETF (synthetic)", SecurityKind.LEVERAGED_ETF, "85.00"),
+    ("SYN:TQQQ", "SYN-TQQQ", "XNAS", "USD", "3x Nasdaq-100 ETF (synthetic)", SecurityKind.LEVERAGED_ETF, "70.00"),
 ]
 
 FX_START = {"KRW": "0.00073", "TWD": "0.031", "EUR": "1.08", "JPY": "0.0067"}

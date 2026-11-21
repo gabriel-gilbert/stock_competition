@@ -84,10 +84,7 @@ def value_state(
             continue
         if bar.date < d:
             through = market.fetched_through.get(sec_id)
-            closed_days = all(
-                market.is_holiday(sec.mic, x)
-                for x in _days_after(bar.date, d)
-            )
+            closed_days = all(market.is_closed(sec_id, x) for x in _days_after(bar.date, d))
             if through is None or through < d:
                 problems.append(DataException("DATA_NOT_YET_AVAILABLE",
                                               f"{sec_id}: data only through {through}", sec_id, d, participant_id))
