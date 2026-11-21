@@ -1,0 +1,9 @@
+[project]
+name = "emf-competition-engine"
+version = "0.1.0"
+description = "Financial engine for the Fudan EMF Global Investment Challenge"
+requires-python = ">=3.11"
+dependencies = []  # the engine uses only the Python standard library
+
+[tool.pytest.ini_options]
+testpaths = ["engine/tests"]

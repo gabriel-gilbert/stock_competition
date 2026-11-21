@@ -1,3 +1,3 @@
 # stock_competition
 
-A free website where classmates compete with pretend money by trading real stocks and climbing a leaderboard.
+Fudan EMF Global Investment Challenge: a free, automated virtual stock trading competition with global stocks, monthly trading windows, daily NAV, Sharpe ratios and leaderboards.

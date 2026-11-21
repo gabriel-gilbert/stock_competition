@@ -1,0 +1,66 @@
+# Financial conventions
+
+This document describes how the engine (`engine/`) calculates everything. Organizers can point students here when they ask "how is my number calculated?".
+
+## Money and rounding
+- All amounts use exact decimal arithmetic (Python `Decimal`), never floating point.
+- Cash is held **only in USD**. Every trade converts at the execution day's FX rate.
+- Rounding never gives a participant extra money:
+  - Purchase costs and fees are rounded **up** to the cent.
+  - Sale proceeds are rounded **down** to the cent.
+  - Share quantities are rounded **down**: to whole shares by default, or to 0.000001 if fractional shares are enabled.
+
+## Time
+- All timestamps are stored in UTC. The website shows Beijing time (Asia/Shanghai).
+- Exchange close times use each exchange's own time zone, so daylight-saving changes are handled automatically (see `engine/reference.py`).
+- A **global trading day** is Monday–Friday. Every participant gets one NAV per global trading day.
+
+## Initial portfolio (launch)
+- Students submit weights before the deadline. A weight times USD 1,000,000 gives the USD amount to invest.
+- **Default (requested rule):** fill at the **previous Friday's official close**, with Friday FX rates. Everyone gets the same price.
+  - ⚠️ **Fairness warning:** Friday's closes are already known at submission time. Students can react to weekend news (look-ahead). The admin page shows this warning.
+  - Alternative setting `NEXT_CLOSE`: fill at the first close on or after launch Monday.
+- If a security has no close within 5 trading days before the reference Friday, the order is **rejected**. No price is ever invented.
+
+## Monthly trading windows
+- Orders are accepted only while a window is open. The server's clock decides, not the student's browser.
+- A **buy** is a USD amount. A **sell** is a share quantity or "sell all". Students can never enter a price.
+- **Execution price (default `NEXT_CLOSE`):** the first official close of the security's exchange that happens *after* the order was submitted. A close that was already known when the order was placed can never be used.
+  - Alternative `DESIGNATED_DAY_CLOSE`: the close on the window's designated day. It must still be after submission, unless the admin enables historical-price mode, which shows a warning.
+- **Batch rule:** a participant's window orders execute together only once every one of them has a known price. Then they run in time order of their closes; at the same close, sells go before buys.
+- **When sale proceeds become available:** at the moment of the sale's close. A buy that fills earlier (for example, Tokyo closes before New York) cannot use them. When submitting, enter sells before the buys they fund.
+- A buy larger than the available cash is **reduced** to the available cash. Cash can never go negative.
+- At most **10 securities** may be held after any trade (cash does not count). Selling a whole position frees a slot.
+- No short selling: you cannot sell more shares than you hold.
+- If no execution price arrives within 5 trading days after the window closes, the order is rejected and admins are alerted.
+
+## Dividends and splits
+- Dividends are **automatically reinvested** in the same security at the ex-date close, for everyone. The price drop on the ex-date is exactly offset, so there is no artificial gain or loss.
+  - Entitlement: shares held at the end of the day *before* the ex-date. Buying at the ex-date close does not earn the dividend. Selling at the ex-date close does.
+  - If you sold the entire position at the ex-date close, the dividend is paid in USD cash instead, so a sold position is never recreated.
+  - Reinvested shares are fractional (8 decimals). The tiny leftover goes to cash.
+  - Dividends are **gross**: withholding taxes are ignored.
+- Splits multiply the shares you hold. The value doesn't change.
+- Each dividend or split is recorded once per participant. Re-running the daily job can never pay it twice.
+- The provider's dividend-adjusted close is used only as a **cross-check**: a mismatch above 0.5% raises an admin alert.
+
+## Daily valuation (NAV)
+- NAV(D) = Σ shares × latest close on or before D × latest FX (USD per unit) on or before D, plus USD cash.
+- If an exchange was closed on D (holiday), its last close is carried forward and the snapshot stays FINAL.
+- If data is missing for another reason, or not downloaded yet, the snapshot is **PROVISIONAL** and admins are alerted. It becomes FINAL once the data arrives.
+- A price older than 5 trading days raises a STALE_PRICE alert.
+- Every NAV can be rebuilt from the ledger plus the stored prices. A recalculation after a data correction is written to the audit log.
+
+## Statistics
+| Statistic | Formula |
+|---|---|
+| Cumulative return | NAV / 1,000,000 − 1 |
+| Daily return | NAV(t) / NAV(t−1) − 1 (the first one uses 1,000,000) |
+| Annualized volatility | sample standard deviation of daily returns × √252 |
+| Sharpe ratio | mean(daily return − rf) / sample std(daily return − rf) × √252, with rf = 3-month T-bill / 252 |
+| Risk-adjusted score | cumulative return − λ × annualized vol × √(T / 252), where T = number of daily returns ("horizon-scaled"), λ = 0.5 |
+| Max drawdown | worst fall from a previous NAV peak |
+
+- The risk-adjusted and combined rankings only start once a participant has **63 daily returns**. Both λ and 63 are editable.
+- A statistic that can't be computed (fewer than 2 returns, or zero volatility for Sharpe) is shown as "n/a" instead of dividing by zero.
+- Ties share a rank (1, 1, 3).
