@@ -10,7 +10,6 @@ Running it twice for the same day changes nothing (idempotent).
 """
 from __future__ import annotations
 
-import itertools
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -69,20 +68,44 @@ class Competition:
         self.audit: list[AuditRecord] = []
         self.exceptions: list[DataException] = []
         self._idempotency: dict[tuple[str, str], str] = {}
-        self._ids = itertools.count(1)
+        self._seq = 0  # last order sequence number
         self._forced: set[tuple[str, date]] = set()
         self.inception = inception_date(settings)
-        self.benchmark_security_id = benchmark_security_id
+        self.benchmark_id: Optional[str] = None
         if benchmark_security_id:
+            self.benchmark_id = BENCHMARK_ID
             self._register(BENCHMARK_ID, "S&P 500 benchmark")
             self._submit(BENCHMARK_ID, OrderRequest(benchmark_security_id, OrderSide.BUY,
                                                     amount_usd=settings.starting_capital),
                          OrderKind.INITIAL, settings.initial_deadline - timedelta(seconds=1),
                          actor="system")
 
+    @classmethod
+    def restore(
+        cls,
+        settings: CompetitionSettings,
+        market: MarketData,
+        windows: list[TradingWindow],
+        names: dict[str, str],
+        ledger_entries: list[LedgerEntry],
+        orders: list[Order],
+        snapshots: dict[tuple[str, date], NavSnapshot],
+        benchmark_id: Optional[str] = None,
+    ) -> "Competition":
+        """Rebuild a competition from stored records (used by the database job)."""
+        comp = cls(settings, market, windows)
+        comp.names = dict(names)
+        comp.benchmark_id = benchmark_id
+        comp.ledger = Ledger(ledger_entries)
+        comp.orders = {o.id: o for o in sorted(orders, key=lambda o: (o.seq, o.id))}
+        comp._idempotency = {(o.participant_id, o.idempotency_key): o.id for o in orders if o.idempotency_key}
+        comp.snapshots = dict(snapshots)
+        comp._seq = max((o.seq for o in orders), default=0)
+        return comp
+
     # ---- participants ------------------------------------------------------------------------
     def register_participant(self, participant_id: str, name: str) -> None:
-        if participant_id == BENCHMARK_ID:
+        if participant_id == BENCHMARK_ID or participant_id == self.benchmark_id:
             raise ValueError("reserved id")
         self._register(participant_id, name)
 
@@ -97,12 +120,12 @@ class Competition:
 
     @property
     def participants(self) -> list[str]:
-        return [p for p in self.names if p != BENCHMARK_ID]
+        return [p for p in self.names if p != self.benchmark_id]
 
     # ---- orders ----------------------------------------------------------------------------
     def submit_order(self, participant_id: str, req: OrderRequest, now: datetime,
                      kind: OrderKind = OrderKind.WINDOW) -> Order:
-        if participant_id not in self.names or participant_id == BENCHMARK_ID:
+        if participant_id not in self.names or participant_id == self.benchmark_id:
             raise PermissionError("unknown participant")
         return self._submit(participant_id, req, kind, now, actor=participant_id)
 
@@ -120,8 +143,10 @@ class Competition:
         window_id, errors = validate_order(req, kind=kind, now=now, settings=self.settings,
                                            windows=self.windows, market=self.market,
                                            state=state, pending=pending)
+        self._seq += 1
+        seq = self._seq
         order = Order(
-            id=f"O{next(self._ids):06d}", participant_id=pid, security_id=req.security_id,
+            id=f"O{seq:06d}", seq=seq, participant_id=pid, security_id=req.security_id,
             side=req.side, kind=kind, submitted_at=now, window_id=window_id,
             amount_usd=req.amount_usd, quantity=req.quantity, sell_all=req.sell_all,
             idempotency_key=req.idempotency_key,
@@ -225,8 +250,8 @@ class Competition:
         stats = [self.stats(pid, d) for pid in self.participants]
         stats = [s for s in stats if s is not None]
         result.leaderboard = build_leaderboard(stats, self.names)
-        if self.benchmark_security_id:
-            result.benchmark = self.stats(BENCHMARK_ID, d)
+        if self.benchmark_id in self.names:
+            result.benchmark = self.stats(self.benchmark_id, d)
         self.exceptions += result.exceptions
         return result
 

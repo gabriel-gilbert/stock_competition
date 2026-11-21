@@ -11,5 +11,22 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r requirements-dev.txt
-      - run: pytest -q
+      - run: pytest -q engine/tests --ignore=engine/tests/db
       - run: python -m engine.demo
+
+  db-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.2.0
+      - name: Start local Supabase (database, auth, REST API)
+        run: supabase start -x studio,imgproxy,inbucket,edge-runtime,logflare,vector,realtime,storage-api,supavisor
+      - run: pip install -r requirements-dev.txt
+      - run: python -m engine.db.local_env
+      - run: python -m engine.db.seed_demo
+      - run: pytest -q engine/tests/db

@@ -2,6 +2,16 @@
 
 Newest entries first.
 
+## 2026-11-21 · branch: feature/engine-core (milestone 2)
+- Installed the Supabase CLI and ran Supabase locally with Docker (free, nothing online yet).
+- Database schema with 27 tables and 4 migrations: competitions and versioned settings, participants, invites, windows, exchanges, securities, prices (with revision history), FX, risk-free rate, corporate actions, orders, executions, the append-only ledger, NAV (with history), stats, leaderboards, audit log, data exceptions, recompute requests and job runs.
+- Security: RLS on every table, no direct writes for website users, 11 secure functions (4 for students, 7 for admins), append-only and ledger-invariant triggers, order status rules, row lock against double spending.
+- Bridge: `engine/db/` loads a competition into the engine, runs the daily job in one locked transaction and saves only the changes. The demo seed replays the demo through the real functions, acting as each student.
+- Tests: 165 total (53 engine + 112 database). They include 17 cheating attempts, a real web-API attack with Alice's login, a race-condition test, 30 Python-vs-SQL parity scenarios, and an exact demo parity check. Deliberate-bug checks on the database: 4/4 caught.
+- CI: new `db-tests` job runs Supabase on GitHub's runner.
+- Docs: `docs/SECURITY.md`.
+- Next: user decides between the website (milestone 4) and real market data (milestone 3). Nothing merged into main (user's request).
+
 ## 2026-11-21 · branch: feature/engine-core
 - Revised the organizers' brief into a 5-milestone plan (free stack: Next.js + Supabase + Vercel + GitHub Actions + yfinance).
 - Built milestone 1: the financial engine in `engine/`. Covers the append-only ledger, order validation and execution, previous-Friday launch pricing, monthly windows, dividends (reinvested) and splits, FX, daily NAV with final/provisional status, volatility, Sharpe, risk-adjusted score, three leaderboards, S&P 500 benchmark and audit log.

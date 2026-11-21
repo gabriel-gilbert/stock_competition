@@ -200,6 +200,7 @@ def execute_batch(
             decisions[o.id].effective_at,
             0 if o.side == OrderSide.SELL else 1,
             o.submitted_at,
+            o.seq,
             o.id,
         )
     )

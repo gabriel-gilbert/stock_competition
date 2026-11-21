@@ -118,6 +118,7 @@ class Order:
     idempotency_key: Optional[str] = None
     status: OrderStatus = OrderStatus.PENDING
     reason: Optional[str] = None
+    seq: int = 0  # submission sequence number, deterministic tie-break
 
 
 @dataclass(frozen=True)

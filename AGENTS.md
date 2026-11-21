@@ -3,11 +3,11 @@
 ## Goal
 A secure, automated virtual stock trading competition for the Fudan University EMF program (working title: **Fudan EMF Global Investment Challenge**). Roughly 20–50 students each get USD 1,000,000 of virtual capital and trade real global stocks and ETFs at real closing prices: an initial portfolio, then one trading window per month. The system calculates daily NAV, volatility, Sharpe ratios and three leaderboards automatically. Two student organizers administer it. Everything must be free: no paid services, only the AI agents we already have.
 
-Full brief: the organizers' plan, revised in the session of 2026-11-21. Calculation rules: `docs/CONVENTIONS.md`.
+Full brief: the organizers' plan, revised in the session of 2026-11-21. Calculation rules: `docs/CONVENTIONS.md`. Security model: `docs/SECURITY.md`.
 
 ## Stack
 - **Engine (Python 3.13, standard library only)** in `engine/`: ledger, order execution, dividends/splits, FX, NAV, statistics, leaderboards. Exact `Decimal` math.
-- **Database + login: Supabase free tier** (Postgres + Auth + row-level security). *Milestone 2.*
+- **Database + login: Supabase free tier** (Postgres + Auth + row-level security). Schema, security rules and the student/admin functions are in `supabase/migrations/`. The engine ↔ database bridge, daily job and demo seed are in `engine/db/`. Driver: `psycopg`. *Milestone 2: done locally.*
 - **Market data: yfinance** (prices, dividends, splits), **Frankfurter/ECB** (FX), **FRED DTB3** (risk-free rate), behind a provider interface (`engine/providers/base.py`). *Milestone 3.*
 - **Scheduled jobs: GitHub Actions** (daily data + valuation, weekly backup). *Milestone 3.*
 - **Website: Next.js + TypeScript + Tailwind on Vercel Hobby (free).** *Milestone 4.*
@@ -17,9 +17,18 @@ Full brief: the organizers' plan, revised in the session of 2026-11-21. Calculat
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
-pytest                      # run all tests
-python -m engine.demo       # demo competition on SYNTHETIC (fake) data
+python -m engine.demo       # demo competition on SYNTHETIC (fake) data, no database needed
+
+# Local database (needs Docker Desktop running + `brew install supabase/tap/supabase`)
+supabase start              # local Supabase: database, logins, web API
+python -m engine.db.local_env   # writes local connection settings into .env (never committed)
+supabase db reset           # rebuild the database from supabase/migrations/
+python -m engine.db.seed_demo   # fill it with the demo (Alice, Ben, Chen, Divya; admins admin1/admin2)
+python -m engine.db.jobs --date 2026-04-30   # run the daily job by hand
+pytest                      # all tests (database tests are skipped if Supabase isn't running)
+supabase stop               # stop it when done (data is kept)
 ```
+Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local`, password `demo-password-123` (local only).
 
 ## Rules
 - Check the current branch first. Never change main unless I explicitly say so. Work on the task's branch (reuse it if it exists, else create feature/x or fix/x from up-to-date main), commit there. Pushing branches is fine.
@@ -33,12 +42,16 @@ python -m engine.demo       # demo competition on SYNTHETIC (fake) data
 - Run deliberate-bug ("mutation") checks on key rules: the first test suite passed but didn't notice when the sells-before-buys ordering was removed.
 - Synthetic test data contains "future" prices. The engine must refuse any close later than the job's own clock (`resolve_fill(now=...)`).
 - Selling a whole position at the ex-date close plus dividend reinvestment would recreate a tiny position (and could break the 10-holding limit). Such dividends are paid in cash instead.
+- Postgres advisory locks taken inside a transaction are held until that transaction ends. A test that keeps one transaction open (rollback fixtures) already holds the lock, so a second connection waiting on it hangs. Use a fresh key, or `pg_try_advisory_xact_lock`.
+- When checking `proconfig` for `search_path`, use `'search_path=""' = any(proconfig)`, not a LIKE on the text form (it is escaped).
+- Supabase views without `security_invoker = true` bypass RLS. Only the deliberate `public_performance` / `public_nav_series` views do this, and they expose safe columns only.
+- Keep the demo scenario as data (`engine/demo.py`) so the database seed replays exactly the same events. The parity test then compares to the cent.
 
 ## Current state
-- **Done:** Project setup. Milestone 1, the financial engine (`engine/`, 53 tests, demo), on branch `feature/engine-core` (not yet merged).
-- **In progress:** nothing (branch: `feature/engine-core`, waiting for merge approval)
-- **Next:** Milestone 2 on `feature/database`: Supabase schema, row-level security, order RPC functions, append-only ledger triggers, demo seed, tests that students can't write prices or others' data.
-- **Later milestones:** 3 `feature/market-data-jobs`, 4 `feature/web-app`, 5 `feature/deploy-docs`.
+- **Done:** Project setup. Milestone 1, the financial engine (`engine/`, 53 tests, demo). Milestone 2, the database (`supabase/migrations/`, `engine/db/`, 112 database tests, demo seed matching the engine to the cent). Everything is local; there is no online Supabase project yet.
+- **In progress:** nothing (branch: `feature/engine-core`, which holds milestones 1 + 2; the user asked NOT to merge into main yet)
+- **Next:** Milestone 4, the website (`feature/web-app`), talking to local Supabase with real demo logins (plan kept in the session plan file), or milestone 3, real market data + GitHub Actions schedule (`feature/market-data-jobs`). The user decides.
+- **Later milestones:** 5 `feature/deploy-docs` (online Supabase + Vercel).
 
 ## Decisions
 | Date | Decision | Why |
@@ -53,3 +66,10 @@ python -m engine.demo       # demo competition on SYNTHETIC (fake) data
 | 2026-11-21 | Risk-adjusted score uses horizon-scaled vol: R − λ·σ·√(T/252), λ=0.5, min 63 returns | Puts return and volatility on the same horizon |
 | 2026-11-21 | Rounding: costs up, proceeds down, shares down | Rounding can never create money |
 | 2026-11-21 | Default transaction cost 0 bps, configurable | Not in the brief; organizers can add one to discourage churn |
+| 2026-11-21 | Milestone 2 built on `feature/engine-core` (not `feature/database`), nothing merged into main | User's instruction |
+| 2026-11-21 | Students/admins write only through SECURITY DEFINER functions; all direct table writes revoked; RLS on every table | Security enforced by the database, not the website |
+| 2026-11-21 | Order validation implemented in SQL (mirrors `engine/orders.py`), kept in sync by a 30-scenario parity test | Row lock + same transaction prevents double spending. Running Python on the server would add a paid/complex service |
+| 2026-11-21 | Execution, valuation and stats stay in the Python engine; the job loads → calculates → saves in one transaction with an advisory lock | One calculation engine, atomic, idempotent |
+| 2026-11-21 | Classmates see performance but not holdings by default (`holdings_visibility`); leaderboard requires login (`leaderboard_public = false`) | Privacy of student names and strategies; both are settings |
+| 2026-11-21 | Join = invite code + admin approval; the starting capital is credited on approval | Free-tier email limits; organizers control who plays |
+| 2026-11-21 | Launch date, deadline, starting capital and launch price rule are locked after the deadline; windows can only be created for the future | Fairness: rules can't change mid-game |
