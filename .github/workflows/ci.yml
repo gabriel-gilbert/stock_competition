@@ -53,3 +53,47 @@ jobs:
       - run: python -m engine.db.daily
       - name: Show what was stored
         run: python -m engine.db.securities list | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The website: typecheck, lint, unit tests, production build, then real browser tests against a
+  # throwaway local Supabase with the demo and the practice competition (real prices, needs internet).
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.2.0
+      - run: supabase start -x studio,imgproxy,inbucket,edge-runtime,logflare,vector,realtime,storage-api,supavisor
+        working-directory: .
+      - run: pip install -r requirements-dev.txt
+        working-directory: .
+      - run: python -m engine.db.local_env && python -m engine.db.seed_demo && python -m engine.db.seed_practice
+        working-directory: .
+      - name: Database types are up to date
+        run: supabase gen types typescript --local > /tmp/types.ts && diff -q /tmp/types.ts lib/database.types.ts
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: web/test-results
+          retention-days: 7

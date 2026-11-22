@@ -6,3 +6,7 @@ __pycache__/
 .DS_Store
 *.log
 .pytest_cache/
+
+# Impeccable runtime cache
+.impeccable/hook.cache.json
+.impeccable/config.local.json

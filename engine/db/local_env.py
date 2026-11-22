@@ -27,6 +27,12 @@ def main() -> int:
     lines += [f"{dst}={status[src]}" for src, dst in KEYS.items()]
     env.write_text("\n".join(lines) + "\n")
     print(f"Wrote local settings to {env}")
+    # The website only ever gets the PUBLIC anon key, never the service key.
+    web_env = ROOT / "web" / ".env.local"
+    if web_env.parent.exists():
+        web_env.write_text(f"NEXT_PUBLIC_SUPABASE_URL={status['API_URL']}\n"
+                           f"NEXT_PUBLIC_SUPABASE_ANON_KEY={status['ANON_KEY']}\n")
+        print(f"Wrote website settings to {web_env}")
     return 0
 
 

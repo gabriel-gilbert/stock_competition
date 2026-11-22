@@ -43,7 +43,8 @@ def demo():
 
 
 def test_login_works_and_alice_sees_only_her_own_orders(demo):
-    status, rows = call("GET", "/rest/v1/orders?select=participant_id", token=demo["token"])
+    # (Alice may also be in the local practice competition: look at one competition.)
+    status, rows = call("GET", f"/rest/v1/orders?select=participant_id&competition_id=eq.{demo['cid']}", token=demo["token"])
     assert status == 200 and len(rows) >= 3
     assert len({r["participant_id"] for r in rows}) == 1
 
@@ -89,3 +90,29 @@ def test_anonymous_api_users_get_nothing_private(demo):
     status, _ = call("POST", "/rest/v1/rpc/submit_order", {"p_competition_id": demo["cid"],
                      "p_security_id": "SYN:AAPL", "p_side": "BUY", "p_amount_usd": 1})
     assert status in (401, 403, 404)
+
+
+def test_organizer_can_approve_through_the_web_api(demo):
+    """Regression: approving inserts the starting capital, and the deferred ledger check then ran with the
+    website user's rights ("permission denied for function ledger_kind_order"). Approve exactly like the
+    website does: a new student joins over HTTP, an organizer approves over HTTP, the capital is credited.
+    Leaves one extra approved test student in the local demo (append-only tables)."""
+    import uuid
+
+    from engine.db.seed_demo import INVITE_CODE, create_auth_user
+
+    email = f"api-approve-{uuid.uuid4().hex[:8]}@demo.local"
+    create_auth_user(email, DEMO_PASSWORD, "API approve test")
+    _, tok = call("POST", "/auth/v1/token?grant_type=password", {"email": email, "password": DEMO_PASSWORD})
+    status, part = call("POST", "/rest/v1/rpc/join_competition",
+                        {"p_invite_code": INVITE_CODE, "p_display_name": "API approve test"}, token=tok["access_token"])
+    assert status == 200, part
+
+    _, admin = call("POST", "/auth/v1/token?grant_type=password", {"email": "admin1@demo.local", "password": DEMO_PASSWORD})
+    status, res = call("POST", "/rest/v1/rpc/admin_approve_participant", {"p_participant_id": part["id"]},
+                       token=admin["access_token"])
+    assert status == 200, res
+    assert res["status"] == "APPROVED"
+
+    status, cash = call("GET", f"/rest/v1/cash_balances?participant_id=eq.{part['id']}", token=tok["access_token"])
+    assert status == 200 and float(cash[0]["cash_usd"]) == 1_000_000

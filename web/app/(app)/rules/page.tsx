@@ -1,0 +1,88 @@
+import { getCurrent, getSettings } from "@/lib/data";
+import { beijing, day, pct, usd } from "@/lib/format";
+import { Card, Notice, PageHeader } from "@/components/ui";
+
+export const metadata = { title: "Rules" };
+
+const KIND: Record<string, string> = { EQUITY: "stocks", ETF: "ETFs", LEVERAGED_ETF: "leveraged ETFs", FUND: "funds" };
+
+export default async function Rules() {
+  const comp = (await getCurrent())!;
+  const s = await getSettings(comp.id);
+  if (!s) return <PageHeader title="Rules" sub="The organizers have not published settings yet." />;
+  const kinds = (s.allowed_kinds ?? []).map((k: string) => KIND[k] ?? k).join(", ");
+  const visibility = s.holdings_visibility === "PUBLIC" ? "Classmates can see your holdings."
+    : s.holdings_visibility === "AFTER_WINDOW" ? "Classmates can see your holdings after each trading window closes."
+      : "Classmates see your performance (value, return, risk, rank, number of holdings) but never your holdings.";
+
+  const sections: { title: string; items: React.ReactNode[] }[] = [
+    {
+      title: "Your portfolio",
+      items: [
+        <>Everyone starts with <strong>{usd(s.starting_capital, { decimals: 0 })}</strong> of virtual cash, credited when an organizer approves you.</>,
+        <>You may hold at most <strong>{s.max_holdings} securities</strong> at a time{s.max_position_weight ? <>, and no more than {pct(s.max_position_weight, 0)} of your capital in one</> : ""}.</>,
+        <>You can trade {kinds} listed on the allowed exchanges, from the Securities page. No crypto, futures or options; no short selling and no borrowing.</>,
+        <>Cash is held in US dollars only. A trade in another currency converts at that day&apos;s ECB reference rate.</>,
+        s.fractional_shares ? <>Fractional shares are allowed.</> : <>Shares are whole numbers; leftover cash from a buy stays in your account.</>,
+      ],
+    },
+    {
+      title: "When you can trade",
+      items: [
+        <>Submit your initial portfolio before <strong>{beijing(s.initial_deadline)}</strong>. The competition launches on {day(s.launch_date)}.</>,
+        <>{s.initial_price_mode === "PREVIOUS_FRIDAY_CLOSE"
+          ? "Initial portfolios fill at the close of the Friday before launch."
+          : "Initial portfolios fill at the first market close after submission."}</>,
+        <>After that, you trade once a month during a <strong>trading window</strong>. The Schedule page lists them.</>,
+        <>An order fills at the <strong>first official market close after you submit it</strong>. You never type a price, so nobody can trade on a price they already know.</>,
+        <>Sells in a window are processed before buys at the same close; buys are capped at the cash you have.</>,
+        <>You can cancel an order while its window is still open.</>,
+        s.end_date ? <>The final valuation day is {day(s.end_date)}.</> : <>The final valuation day will be announced.</>,
+      ],
+    },
+    {
+      title: "Valuation",
+      items: [
+        <>Every morning (Beijing time, Tuesday to Saturday) each portfolio is valued at the previous official closes.</>,
+        <>Dividends are reinvested automatically in the same security at the ex-date close. Stock splits adjust your shares; your value doesn&apos;t change.</>,
+        <>If a price is missing, the last known close is used and the day is marked provisional until the data arrives.</>,
+        Number(s.transaction_cost_bps) > 0 ? <>Each trade costs {Number(s.transaction_cost_bps) / 100}% of its value.</> : <>Trades have no transaction cost.</>,
+      ],
+    },
+    {
+      title: "The three leaderboards",
+      items: [
+        <><strong>Return:</strong> total return since launch.</>,
+        <><strong>Risk-adjusted:</strong> return minus a volatility penalty, R − λ·σ·√(T/{s.annualization_days}), with λ = {s.risk_penalty_lambda}. It starts once you have {s.min_risk_observations} daily returns.</>,
+        <><strong>Combined:</strong> the average of your two ranks.</>,
+        <>Sharpe ratio and volatility are shown for information, using the US 13-week Treasury bill as the risk-free rate.</>,
+        <>{visibility}</>,
+      ],
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader title="Rules" sub={`Settings version ${s.version}. These rules are filled in from the live competition settings.`} />
+      {s.initial_price_mode === "PREVIOUS_FRIDAY_CLOSE" && (
+        <div className="mb-4">
+          <Notice title="A note on fairness">
+            Initial portfolios use the previous Friday&apos;s close, which is already known when you submit. The organizers chose this
+            on purpose; everyone has the same information.
+          </Notice>
+        </div>
+      )}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {sections.map((sec) => (
+          <Card key={sec.title} title={sec.title}>
+            <ul className="space-y-2.5 text-[15px] leading-relaxed text-ink-2">
+              {sec.items.map((it, i) => (
+                <li key={i} className="flex gap-3"><span aria-hidden className="mt-[0.6em] size-1.5 shrink-0 rounded-full bg-accent" />{it}</li>
+              ))}
+            </ul>
+          </Card>
+        ))}
+      </div>
+    </>
+  );
+}

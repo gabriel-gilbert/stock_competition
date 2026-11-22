@@ -10,7 +10,7 @@ Full brief: the organizers' plan, revised in the session of 2026-11-21. Calculat
 - **Database + login: Supabase free tier** (Postgres + Auth + row-level security). Schema, security rules and the student/admin functions are in `supabase/migrations/`. The engine ↔ database bridge, daily job and demo seed are in `engine/db/`. Driver: `psycopg`. *Milestone 2: done locally.*
 - **Market data:** yfinance (prices, dividends, splits), ECB via Frankfurter (FX, with Yahoo fallback for TWD), US Treasury 13-week bill (risk-free; FRED fallback), and `exchange_calendars` (holidays, early closes). Providers are in `engine/providers/`; the updater is `engine/db/market_update.py`. *Milestone 3: done.*
 - **Scheduled jobs: GitHub Actions:** `daily.yml` (08:30 Beijing, Tue–Sat: data + valuation), `backup.yml` (weekly), `add-securities.yml` (organizers add symbols). They only run from `main` and once the `DATABASE_URL` secret exists (milestone 5).
-- **Website: Next.js + TypeScript + Tailwind on Vercel Hobby (free).** *Milestone 4.*
+- **Website: Next.js 16 + TypeScript + Tailwind on Vercel Hobby (free)** in `web/` (see `web/README.md`). Design context: `PRODUCT.md`, `DESIGN.md`, `.impeccable/` (Impeccable plugin). *Milestone 4: done locally.*
 
 ## How to run
 ```
@@ -24,12 +24,15 @@ supabase start              # local Supabase: database, logins, web API
 python -m engine.db.local_env   # writes local connection settings into .env (never committed)
 supabase db reset           # rebuild the database from supabase/migrations/
 python -m engine.db.seed_demo   # fill it with the demo (Alice, Ben, Chen, Divya; admins admin1/admin2)
+python -m engine.db.seed_practice   # practice competition on REAL prices, trading window open 7 days (needs internet)
 python -m engine.db.jobs --date 2026-04-30   # run the daily valuation job by hand
 python -m engine.db.securities add AAPL 005930.KS SSO:LEVERAGED_ETF   # add real securities (refuses crypto/futures)
 python -m engine.db.market_update --since 2025-12-01   # download real prices/FX/rates (backfill)
 python -m engine.db.daily   # what GitHub runs every morning: download + valuation of REAL competitions
 RUN_LIVE=1 pytest engine/tests/test_live_sources.py   # check the free data sources are reachable
 pytest                      # all tests (database tests are skipped if Supabase isn't running)
+cd web && npm install && npm run dev   # the website: http://localhost:3000
+npm run test:e2e            # (in web/) browser tests against the seeded local database
 supabase stop               # stop it when done (data is kept)
 ```
 Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local`, password `demo-password-123` (local only).
@@ -55,12 +58,15 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 - Free sources have gaps (KRX 2026-07-17, TSMC 2026-07-10). Never wait forever: accept old gaps after a grace period, and flag them.
 - Tests that commit data (race test, API test) leave traces. Any comparison test must filter by time or by data set.
 - FRED was unreachable from this network, but the US Treasury site worked. Always keep a fallback source.
+- Test as the real website user, not as the database owner. The seed's `acting_as` keeps the owner's rights, so a permission bug in a DEFERRED trigger (it runs at COMMIT, outside the secure function) only showed up in the browser tests.
+- PostgREST refuses an embed when two foreign keys link the same tables (`participants` ↔ `competitions`): name the key, e.g. `competitions!participants_competition_id_fkey(...)`.
+- Next.js has its own hidden `role="alert"` element; tests should find form messages by a test id, not by role.
+- npm on this Mac failed with UNABLE_TO_GET_ISSUER_CERT_LOCALLY while curl worked: use `NODE_EXTRA_CA_CERTS` with the Mac's exported certificates (web/README.md), never turn TLS checks off.
 
 ## Current state
-- **Done:** Project setup. Milestone 1, the engine. Milestone 2, the database and security. Milestone 3, real market data (Yahoo/ECB/Treasury/calendars), automatic checks, admin tool for securities, GitHub Actions daily/backup/add-securities, and a live CI rehearsal. 186 tests, plus 11 live checks (`RUN_LIVE=1`). A real-data trial competition matched an independent NAV recalculation exactly. Everything is local; there is no online database yet.
-- **In progress:** nothing (branch: `feature/engine-core` holds milestones 1–3; the user asked NOT to merge into main yet)
-- **Next:** Milestone 4, the website (`feature/web-app`, plan kept in the session plan file). Then milestone 5: online Supabase + Vercel, the `DATABASE_URL` GitHub secret, and merging to main so the schedule runs.
-- **Later milestones:** 5 `feature/deploy-docs` (online Supabase + Vercel).
+- **Done:** Project setup. Milestone 1, the engine. Milestone 2, the database and security. Milestone 3, real market data and GitHub Actions. Milestone 4, the website (`web/`): every student and organizer page, the per-user red/green setting, and a practice competition on real prices. Tests: 187 Python (plus 11 live checks), 20 unit and 13 browser tests for the website. Everything is local; there is no online database yet.
+- **In progress:** nothing. Branch `feature/web-app` (made from `feature/engine-core`) holds milestone 4; nothing is merged into main.
+- **Next:** milestone 5: online Supabase + Vercel, the `DATABASE_URL` GitHub secret, merging to main so the schedule runs. Then send the Fudan/EMF logo file so it can replace the text wordmark.
 
 ## Decisions
 | Date | Decision | Why |
@@ -91,3 +97,8 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 | 2026-11-21 | `securities.feed` (YAHOO/SYNTHETIC/TEST) and `competitions.dataset` (REAL/SYNTHETIC/TEST) | Demo/test data can never be downloaded over or mixed with real data |
 | 2026-11-21 | Daily schedule 00:30 UTC Tue–Sat with one automatic retry; weekly pg_dump artifact (90 days) | After New York closes; free; Supabase free tier has no backups |
 | 2026-11-21 | Securities are curated by organizers (`add-securities` workflow / CLI), not free text by students | Unsupported instruments are refused before anyone can order them |
+| 2026-11-22 | Milestone 4 on `feature/web-app` (from `feature/engine-core`) | User's choice |
+| 2026-11-22 | Look: the familiar "category standard" brokerage layout, quality bar Robinhood / Futu moomoo (chosen on Impeccable's decision page) | Students should know where everything is at once; replaces the old "financial terminal" idea |
+| 2026-11-22 | Red = up or green = up is a per-user setting (cookie, default red = up), always with a + / − sign | Chinese and Western conventions differ; colour is never the only signal |
+| 2026-11-22 | The website reads with the user's own login and writes only through the secure functions; no service key in `web/` | The database stays the only place rules are enforced |
+| 2026-11-22 | `check_ledger_invariants` runs as SECURITY DEFINER (migration 20261122000001) | The deferred check ran with the website user's rights and blocked organizer approvals |

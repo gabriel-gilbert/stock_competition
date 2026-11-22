@@ -1,0 +1,437 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-22T10:20:27+00:00",
+  "title": "Design System: Fudan EMF Global Investment Challenge",
+  "extensions": {
+    "colorMeta": {
+      "accent": {
+        "role": "primary",
+        "displayName": "Brokerage Blue",
+        "canonical": "#2563eb",
+        "dark": "#5b8cff",
+        "tonalRamp": [
+          "#172554",
+          "#1e3a8a",
+          "#1e40af",
+          "#1d4ed8",
+          "#2563eb",
+          "#60a5fa",
+          "#bfdbfe",
+          "#eff6ff"
+        ]
+      },
+      "accent-hover": {
+        "role": "primary",
+        "displayName": "Pressed Blue",
+        "canonical": "#1d4ed8",
+        "dark": "#7aa2ff"
+      },
+      "accent-soft": {
+        "role": "primary",
+        "displayName": "Blue Wash",
+        "canonical": "#eff6ff",
+        "dark": "#18264a"
+      },
+      "accent-ink": {
+        "role": "primary",
+        "displayName": "Deep Blue Ink",
+        "canonical": "#1e40af",
+        "dark": "#a9c1ff"
+      },
+      "on-accent": {
+        "role": "primary",
+        "displayName": "On Blue",
+        "canonical": "#ffffff",
+        "dark": "#0b0f17"
+      },
+      "market-red": {
+        "role": "secondary",
+        "displayName": "Market Red",
+        "canonical": "#c81e1e",
+        "dark": "#f87171",
+        "cssVar": "--red",
+        "tonalRamp": [
+          "#450a0a",
+          "#7f1d1d",
+          "#991b1b",
+          "#c81e1e",
+          "#dc2626",
+          "#f87171",
+          "#fecaca",
+          "#fdecec"
+        ]
+      },
+      "market-red-soft": {
+        "role": "secondary",
+        "displayName": "Red Wash",
+        "canonical": "#fdecec",
+        "dark": "#3a1717",
+        "cssVar": "--red-soft"
+      },
+      "market-green": {
+        "role": "secondary",
+        "displayName": "Market Green",
+        "canonical": "#15803d",
+        "dark": "#4ade80",
+        "cssVar": "--green",
+        "tonalRamp": [
+          "#052e16",
+          "#14532d",
+          "#166534",
+          "#15803d",
+          "#16a34a",
+          "#4ade80",
+          "#bbf7d0",
+          "#e8f6ed"
+        ]
+      },
+      "market-green-soft": {
+        "role": "secondary",
+        "displayName": "Green Wash",
+        "canonical": "#e8f6ed",
+        "dark": "#11301f",
+        "cssVar": "--green-soft"
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Amber Caution",
+        "canonical": "#92400e",
+        "dark": "#fcd34d",
+        "tonalRamp": [
+          "#451a03",
+          "#78350f",
+          "#92400e",
+          "#b45309",
+          "#d97706",
+          "#fbbf24",
+          "#fde68a",
+          "#fef3c7"
+        ]
+      },
+      "warn-soft": {
+        "role": "tertiary",
+        "displayName": "Amber Wash",
+        "canonical": "#fef3c7",
+        "dark": "#3a2a0c"
+      },
+      "info-soft": {
+        "role": "tertiary",
+        "displayName": "Info Wash",
+        "canonical": "#e0ecff",
+        "dark": "#18264a"
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Cool Ground",
+        "canonical": "#f3f4f6",
+        "dark": "#0b0f17",
+        "cssVar": "--bg",
+        "tonalRamp": [
+          "#111827",
+          "#1f2937",
+          "#374151",
+          "#4b5563",
+          "#6b7280",
+          "#9ca3af",
+          "#e5e7eb",
+          "#f3f4f6"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "#ffffff",
+        "dark": "#131926"
+      },
+      "surface-2": {
+        "role": "neutral",
+        "displayName": "Faint Grey",
+        "canonical": "#f9fafb",
+        "dark": "#182032"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#111827",
+        "dark": "#e7eaf0"
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "#374151",
+        "dark": "#c5cbd6"
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Grey",
+        "canonical": "#6b7280",
+        "dark": "#98a2b3"
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e5e7eb",
+        "dark": "#253046"
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "#d1d5db",
+        "dark": "#33405a"
+      },
+      "neutral-soft": {
+        "role": "neutral",
+        "displayName": "Neutral Wash",
+        "canonical": "#f3f4f6",
+        "dark": "#1d2638"
+      },
+      "chart-bench": {
+        "role": "neutral",
+        "displayName": "Benchmark Grey",
+        "canonical": "#9ca3af",
+        "dark": "#6b7588"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Portfolio value headline in the chart card (34px phone); landing hero heading at 48px/34px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page titles."
+      },
+      "metric": {
+        "displayName": "Metric",
+        "purpose": "KPI and rank values (22px phone), tabular figures."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card titles, list-row primaries, empty-state titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Labels and sub-lines in muted grey; tab-bar labels 11px; badges 12px semibold."
+      }
+    },
+    "themes": {
+      "light": "default :root",
+      "dark": "@media (prefers-color-scheme: dark); per-token dark values in colorMeta[*].dark"
+    },
+    "gainLoss": {
+      "attribute": "html[data-updown]",
+      "default": "cn",
+      "cn": {
+        "--gain": "var(--red)",
+        "--loss": "var(--green)"
+      },
+      "west": {
+        "--gain": "var(--green)",
+        "--loss": "var(--red)"
+      },
+      "note": "Soft variants follow the same mapping. Always paired with a +/− sign."
+    },
+    "chartPalette": {
+      "me": "var(--gain) or var(--loss) on the hero; var(--accent) as --chart-me elsewhere",
+      "benchmark": "var(--chart-bench), dashed",
+      "classmates": [
+        "#8b5cf6",
+        "#f59e0b",
+        "#ec4899",
+        "#14b8a6",
+        "#a16207",
+        "#d946ef",
+        "#64748b",
+        "#f97316"
+      ]
+    },
+    "shadows": [
+      {
+        "name": "card",
+        "value": "0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.04)",
+        "dark": "0 1px 2px rgb(0 0 0 / 0.4)",
+        "purpose": "Every resting card and tile, the selected range segment."
+      },
+      {
+        "name": "pop",
+        "value": "0 8px 24px rgb(16 24 40 / 0.12), 0 2px 6px rgb(16 24 40 / 0.06)",
+        "dark": "0 10px 30px rgb(0 0 0 / 0.5)",
+        "purpose": "Floating More sheet; hover on linked cards."
+      },
+      {
+        "name": "focus",
+        "value": "outline: 2px solid var(--accent); outline-offset: 2px",
+        "purpose": "Keyboard focus on all interactive elements; inputs use a 2px accent ring instead."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state",
+        "value": "150ms ease (Tailwind default)",
+        "purpose": "Colour, background and shadow state transitions only."
+      },
+      {
+        "name": "reduced",
+        "value": "0.01ms",
+        "purpose": "prefers-reduced-motion collapses every transition and animation."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px",
+        "purpose": "24px gutters, KPI tiles 20px padding, desktop type sizes"
+      },
+      {
+        "name": "lg",
+        "value": "1024px",
+        "purpose": "Sidebar replaces tab bar; dashboard 3-column grid; 4-up KPI row"
+      }
+    ],
+    "layout": {
+      "sidebar": "240px",
+      "header": "56px sticky, translucent",
+      "tabBar": "64px + safe area",
+      "container": "1152px",
+      "gutter": "16px phone / 24px ≥640px",
+      "gap": "16px"
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one solid-blue action per context: place order, create account, submit.",
+      "html": "<button class=\"ds-btn-primary\">Place order</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border:0;border-radius:8px;background:var(--accent,#2563eb);color:var(--on-accent,#fff);font:600 14px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;cursor:pointer;transition:background-color 150ms}.ds-btn-primary:hover{background:var(--accent-hover,#1d4ed8)}.ds-btn-primary:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:2px}.ds-btn-primary:disabled{opacity:.5;cursor:not-allowed}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "White ringed button for the alternative action.",
+      "html": "<button class=\"ds-btn-secondary\">Log in</button>",
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 16px;border:0;border-radius:8px;background:var(--surface,#fff);color:var(--ink,#111827);box-shadow:0 0 0 1px var(--line-strong,#d1d5db);font:600 14px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;cursor:pointer;transition:background-color 150ms}.ds-btn-secondary:hover{background:var(--surface-2,#f9fafb)}.ds-btn-secondary:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:2px}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Quiet text button (log in, log out).",
+      "html": "<button class=\"ds-btn-ghost\">Log out</button>",
+      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;height:36px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--ink-2,#374151);font:500 14px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;cursor:pointer;transition:background-color 150ms}.ds-btn-ghost:hover{background:var(--neutral-soft,#f3f4f6)}.ds-btn-ghost:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:2px}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Label above, ringed 40px input, hint below; focus thickens the ring to accent.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Amount (USD)</span><input class=\"ds-input\" inputmode=\"decimal\" placeholder=\"100,000\"><span class=\"ds-field-hint\">Buys are capped at your cash.</span></label>",
+      "css": ".ds-field{display:block;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}.ds-field-label{display:block;margin-bottom:6px;font-size:13px;font-weight:500;color:var(--ink-2,#374151)}.ds-input{height:40px;width:100%;padding:0 12px;border:0;border-radius:8px;background:var(--surface,#fff);color:var(--ink,#111827);font-size:15px;font-variant-numeric:tabular-nums;box-shadow:0 0 0 1px var(--line-strong,#d1d5db);transition:box-shadow 150ms}.ds-input::placeholder{color:var(--muted,#6b7280)}.ds-input:focus{outline:none;box-shadow:0 0 0 2px var(--accent,#2563eb)}.ds-field-hint{display:block;margin-top:6px;font-size:13px;color:var(--muted,#6b7280)}"
+    },
+    {
+      "name": "Sidebar Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Desktop sidebar rows; the current page takes the blue wash.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item is-active\" href=\"#\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg>Dashboard</a><a class=\"ds-nav-item\" href=\"#\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M21 12A9 9 0 1 1 12 3v9z\"/></svg>Portfolio</a></nav>",
+      "css": ".ds-nav{display:flex;flex-direction:column;gap:2px;width:216px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}.ds-nav-item{display:flex;align-items:center;gap:12px;height:40px;padding:0 12px;border-radius:8px;font-size:14px;font-weight:500;color:var(--ink-2,#374151);text-decoration:none;transition:background-color 150ms}.ds-nav-item svg{color:var(--muted,#6b7280)}.ds-nav-item:hover{background:var(--neutral-soft,#f3f4f6)}.ds-nav-item.is-active{background:var(--accent-soft,#eff6ff);color:var(--accent-ink,#1e40af)}.ds-nav-item.is-active svg{color:var(--accent,#2563eb)}.ds-nav-item:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:2px}"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "badge-info",
+      "description": "Pill badges in soft washes; order status and data labels.",
+      "html": "<span class=\"ds-badge ds-badge-info\">Waiting for close</span> <span class=\"ds-badge ds-badge-warn\">Rejected</span> <span class=\"ds-badge ds-badge-neutral\">Executed</span>",
+      "css": ".ds-badge{display:inline-flex;align-items:center;padding:2px 10px;border-radius:9999px;font:600 12px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;white-space:nowrap}.ds-badge-info{background:var(--info-soft,#e0ecff);color:var(--accent-ink,#1e40af)}.ds-badge-warn{background:var(--warn-soft,#fef3c7);color:var(--warn,#92400e)}.ds-badge-neutral{background:var(--neutral-soft,#f3f4f6);color:var(--ink-2,#374151)}"
+    },
+    {
+      "name": "KPI Tile",
+      "kind": "card",
+      "refersTo": "kpi",
+      "description": "Card with label, tabular metric and sub-line.",
+      "html": "<div class=\"ds-kpi\"><div class=\"ds-kpi-label\">Sharpe ratio</div><div class=\"ds-kpi-value\">0.44</div><div class=\"ds-kpi-sub\">vs 13-week T-bill</div></div>",
+      "css": ".ds-kpi{width:200px;padding:20px;border-radius:12px;background:var(--surface,#fff);box-shadow:0 0 0 1px rgb(229 231 235/.6),0 1px 2px rgb(16 24 40/.06),0 1px 3px rgb(16 24 40/.04);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}.ds-kpi-label,.ds-kpi-sub{font-size:13px;color:var(--muted,#6b7280)}.ds-kpi-value{margin-top:6px;font-size:26px;font-weight:700;letter-spacing:-.025em;color:var(--ink,#111827);font-variant-numeric:tabular-nums}.ds-kpi-sub{margin-top:2px}"
+    },
+    {
+      "name": "Performance Hero",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "Signature: portfolio value as the headline inside the chart card, signed change in the user's gain colour, range segments; scrubbing rewrites the value.",
+      "html": "<section class=\"ds-hero\"><div class=\"ds-hero-top\"><div><p class=\"ds-hero-label\">Portfolio value</p><p class=\"ds-hero-value\">$1,026,193.38</p><p class=\"ds-hero-change\"><span class=\"ds-gain\">+$26,193.38 (+2.62%)</span> <span class=\"ds-muted\">since launch · S&amp;P 500 +1.80%</span></p></div><div class=\"ds-seg\"><button>1W</button><button>1M</button><button>3M</button><button class=\"is-on\">All</button></div></div><svg viewBox=\"0 0 400 120\" class=\"ds-hero-chart\"><line x1=\"0\" y1=\"40\" x2=\"400\" y2=\"40\" stroke=\"var(--line,#e5e7eb)\"/><line x1=\"0\" y1=\"80\" x2=\"400\" y2=\"80\" stroke=\"var(--line,#e5e7eb)\"/><path d=\"M0 90 L60 84 L120 88 L180 70 L240 74 L300 52 L360 46 L400 34\" fill=\"none\" stroke=\"var(--chart-bench,#9ca3af)\" stroke-width=\"2\" stroke-dasharray=\"5 4\"/><path d=\"M0 92 L60 80 L120 82 L180 60 L240 62 L300 40 L360 30 L400 20\" fill=\"none\" stroke=\"var(--gain,#c81e1e)\" stroke-width=\"2\"/></svg></section>",
+      "css": ".ds-hero{width:560px;padding:20px;border-radius:12px;background:var(--surface,#fff);box-shadow:0 0 0 1px rgb(229 231 235/.6),0 1px 2px rgb(16 24 40/.06),0 1px 3px rgb(16 24 40/.04);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}.ds-hero-top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 24px}.ds-hero-label{margin:0;font-size:13px;color:var(--muted,#6b7280)}.ds-hero-value{margin:2px 0 0;font-size:44px;line-height:1.25;font-weight:700;letter-spacing:-.02em;color:var(--ink,#111827);font-variant-numeric:tabular-nums}.ds-hero-change{margin:4px 0 0;font-size:14px;font-variant-numeric:tabular-nums}.ds-gain{font-weight:600;color:var(--gain,#c81e1e)}.ds-muted{color:var(--muted,#6b7280)}.ds-seg{display:flex;padding:2px;border-radius:8px;background:var(--neutral-soft,#f3f4f6)}.ds-seg button{height:32px;padding:0 12px;border:0;border-radius:6px;background:transparent;font:600 13px/1 inherit;color:var(--muted,#6b7280);cursor:pointer;transition:color 150ms,background-color 150ms}.ds-seg button:hover{color:var(--ink,#111827)}.ds-seg button.is-on{background:var(--surface,#fff);color:var(--ink,#111827);box-shadow:0 1px 2px rgb(16 24 40/.06),0 1px 3px rgb(16 24 40/.04)}.ds-seg button:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:2px}.ds-hero-chart{display:block;width:100%;height:auto;margin-top:12px}"
+    },
+    {
+      "name": "Open Trading Window Card",
+      "kind": "custom",
+      "refersTo": "window-card-open",
+      "description": "The single solid-blue card, shown only while a window is open.",
+      "html": "<div class=\"ds-window\"><p class=\"ds-window-k\">Trading window December</p><p class=\"ds-window-v\">Open now</p><p class=\"ds-window-k\">Closes in 2 days · 5 Dec 22:00</p><a class=\"ds-window-btn\" href=\"#\">Place order →</a></div>",
+      "css": ".ds-window{width:260px;padding:20px;border-radius:12px;background:var(--accent,#2563eb);color:var(--on-accent,#fff);box-shadow:0 1px 2px rgb(16 24 40/.06),0 1px 3px rgb(16 24 40/.04);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}.ds-window p{margin:0}.ds-window-k{font-size:13px;font-weight:600;opacity:.9}.ds-window-v{margin:6px 0 2px!important;font-size:22px;font-weight:700}.ds-window-btn{display:inline-flex;align-items:center;margin-top:16px;height:36px;padding:0 12px;border-radius:8px;background:var(--surface,#fff);color:var(--accent-ink,#1e40af);font-size:14px;font-weight:600;text-decoration:none}.ds-window-btn:focus-visible{outline:2px solid var(--surface,#fff);outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Brokerage App, Played Straight",
+    "overview": "**Creative North Star: \"The Brokerage App, Played Straight\"**\n\nThis is the category standard on purpose. The students chose the consumer brokerage world (Robinhood and Futu moomoo are the quality bar) and the system plays it straight at their finish: the portfolio value leads, one chart tells the story, and every other job is one tap away. It refuses both a novelty world and the dense trading terminal. Nothing here is decorative; the craft is in the finish of ordinary parts.\n\nThe material is simple: white cards on a cool grey ground, ink text, soft low shadows, and a single blue accent kept for primary actions, selection, and the current nav item. Gain and loss colour is not the brand's to decide; it belongs to each user (red-up for the China convention, green-up for the Western one) and every signed number also carries a + or − so colour is never the only signal. Light and dark follow the system.\n\nDensity is comfortable consumer, not terminal: 15px body, 16px gaps, 20px card padding, tabular figures everywhere a number appears. Motion is state transitions only (150 ms colour and shadow changes), and all of it collapses under reduced motion.",
+    "keyCharacteristics": [
+      "One headline number per screen, set large in tabular figures.",
+      "White 12px-radius cards with a hairline ring and a soft ambient shadow on a grey ground.",
+      "One blue accent; gain/loss colour set by the user, always paired with a sign.",
+      "System sans (with CJK fallbacks), no display face, no logo mark yet: a two-line text wordmark.",
+      "Desktop 240px sidebar; phone bottom tab bar with \"More\" sheet."
+    ],
+    "rules": [
+      {
+        "name": "The One Blue Rule",
+        "body": "The accent marks what you can act on or where you are: primary action, selection, focus, current page. It never colours a gain, a loss, or a decorative surface.",
+        "section": "colors"
+      },
+      {
+        "name": "The User Owns Up Rule",
+        "body": "Components never reference red or green directly for performance; they use `--gain` / `--loss`. The only place the raw colours appear is the setting that previews the two conventions.",
+        "section": "colors"
+      },
+      {
+        "name": "The Sign Always Rule",
+        "body": "Every change shows a + or − (true minus, U+2212) in addition to its colour; zero is muted with no sign colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Every number (tables, KPIs, inputs with decimal input mode, anything marked `.num`) uses tabular numerals so columns and scrubbing values never jitter.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Labels sit above values in sentence case, 13px muted. There are no uppercase tracked eyebrows or kickers anywhere in the system.",
+        "section": "typography"
+      },
+      {
+        "name": "The Soft Lift Rule",
+        "body": "Shadows are offset downward, blurred, and low-opacity. No hard offset shadows, no coloured glows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** make the portfolio value the largest thing on the dashboard, inside the chart card, and let scrubbing update it.",
+      "**Do** colour performance only through `--gain` / `--loss`, and always print the + or − sign.",
+      "**Do** set every figure in tabular numerals (`.num`).",
+      "**Do** build screens from the shared vocabulary: Card, KPI tile, Badge, the four button styles, Field, Table, Empty, Notice.",
+      "**Do** keep transitions to 150ms colour or shadow changes, and let reduced motion cancel them.",
+      "**Do** mark synthetic data with the amber \"Demo · synthetic data\" pill or \"Sample data\" tag."
+    ],
+    "donts": [
+      "**Don't** use the blue accent for gains, losses, or decoration; it is for actions, selection, focus, and the current page.",
+      "**Don't** hard-code red or green for performance, or show a change by colour alone.",
+      "**Don't** add uppercase tracked eyebrows or kickers above headings.",
+      "**Don't** introduce a display or web font; the system stack is the type.",
+      "**Don't** use hard offset shadows or coloured glows.",
+      "**Don't** drift toward a dense terminal look (tiny type, borders everywhere, many accent colours)."
+    ]
+  }
+}

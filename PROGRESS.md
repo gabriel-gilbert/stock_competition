@@ -2,6 +2,16 @@
 
 Newest entries first.
 
+## 2026-11-22 · branch: feature/web-app (milestone 4, the website)
+- Installed the Impeccable design plugin and wrote `PRODUCT.md` (who uses the site, rules it must respect, brand facts). Impeccable proposed visual directions on a choice page; the user chose the familiar "category standard" brokerage layout, with Robinhood and Futu moomoo as the quality bar. The direction is recorded in `.impeccable/surfaces/`.
+- Built `web/` (Next.js 16, TypeScript, Tailwind, Supabase login): landing, log in, sign up, join with invite code, dashboard (value headline with a chart you can scrub, like Robinhood), portfolio, orders (buy in USD, sell shares or all, no price field), securities, schedule (Beijing + UTC), three leaderboards with a chart, rules filled from the live settings, settings, and the organizer area (approve, invites, settings with fairness warnings, windows, securities, data issues, job runs, audit log, recalculation). Light and dark mode; sidebar on laptop, tab bar on phone.
+- Up/down colour is a per-user setting (red = up as in China by default, or green = up), with a + / − sign always shown.
+- `engine/db/seed_practice.py`: a local practice competition on real prices with a window open for 7 days, so orders can be tried for real. `local_env` now also writes `web/.env.local` (public key only).
+- Found and fixed a real database bug: an organizer approving a student through the web API failed ("permission denied for function ledger_kind_order") because the deferred ledger check ran with the website user's rights. New migration `20261122000001`, plus a regression test through the real API.
+- Tests: 20 unit tests (Vitest), 13 browser tests (Playwright: login redirects, every page without errors, dashboard value = database value, leaderboard order = database, buy accepted, over-budget buy and oversell rejected with reasons, cancel, join → approve → USD 1,000,000, settings versioning + audit, past windows refused, colour setting, no sideways scroll at 375 px). 187 Python tests. Deliberate-bug checks: 3/3 website rules caught, and the database fix's test fails when the fix is undone. New CI job `web`.
+- Network note: npm needed `NODE_EXTRA_CA_CERTS` pointing at the Mac's certificates on this machine (see web/README.md).
+- Next: milestone 5 (online Supabase + Vercel, `DATABASE_URL` secret, merge to main). Nothing merged into main.
+
 ## 2026-11-21 · branch: feature/engine-core (milestone 3)
 - Real market data. Yahoo provider: closes, dividends, splits and ETF distributions, rebuilt as as-traded prices, unfinished bars ignored, pence converted. ECB FX via Frankfurter (Yahoo fallback for TWD). US Treasury 13-week bill as the risk-free rate (FRED fallback; FRED was unreachable). Exchange calendars for holidays and early closes.
 - Updater `engine/db/market_update.py`: one transaction per security, a 10-day re-check window, corrections ≤ 10% applied with history and recompute, larger ones held for an admin, suspicious-move and adjusted-close checks, accepted gaps after 4 days. Global data exceptions for admins.

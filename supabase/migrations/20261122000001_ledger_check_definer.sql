@@ -1,0 +1,13 @@
+-- =============================================================================================
+-- Fix (found by the website's browser tests): the ledger safety check is a DEFERRED trigger, so
+-- it runs at COMMIT, after the SECURITY DEFINER function that inserted the entry has returned.
+-- It then ran with the website user's rights and failed with
+--   "permission denied for function ledger_kind_order"
+-- when an organizer approved a participant through the web API (that inserts the starting capital).
+-- The seed and the Python tests act as the database owner, so they never saw it.
+--
+-- The check must not depend on who caused the insert: run it with the owner's rights, so it always
+-- sees the participant's full ledger (row-level security does not hide rows from it) and can call
+-- its helper. Its logic is unchanged.
+-- =============================================================================================
+alter function private.check_ledger_invariants() security definer set search_path = '';

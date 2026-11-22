@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------------------------
+   Design tokens. One place for every colour, radius and shadow. Light and dark follow the
+   system. Gain/loss colours follow the user's choice (html[data-updown]): red = up (China)
+   or green = up (West). Numbers always carry a + / − sign as well.
+   --------------------------------------------------------------------------------------------- */
+:root {
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --surface-2: #f9fafb;
+  --ink: #111827;
+  --ink-2: #374151;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --line-strong: #d1d5db;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #eff6ff;
+  --accent-ink: #1e40af;
+  --on-accent: #ffffff;
+  --warn: #92400e;
+  --warn-soft: #fef3c7;
+  --info-soft: #e0ecff;
+  --neutral-soft: #f3f4f6;
+  --red: #c81e1e;
+  --red-soft: #fdecec;
+  --green: #15803d;
+  --green-soft: #e8f6ed;
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.04);
+  --shadow-pop: 0 8px 24px rgb(16 24 40 / 0.12), 0 2px 6px rgb(16 24 40 / 0.06);
+  --chart-me: var(--accent);
+  --chart-bench: #9ca3af;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0f17;
+    --surface: #131926;
+    --surface-2: #182032;
+    --ink: #e7eaf0;
+    --ink-2: #c5cbd6;
+    --muted: #98a2b3;
+    --line: #253046;
+    --line-strong: #33405a;
+    --accent: #5b8cff;
+    --accent-hover: #7aa2ff;
+    --accent-soft: #18264a;
+    --accent-ink: #a9c1ff;
+    --on-accent: #0b0f17;
+    --warn: #fcd34d;
+    --warn-soft: #3a2a0c;
+    --info-soft: #18264a;
+    --neutral-soft: #1d2638;
+    --red: #f87171;
+    --red-soft: #3a1717;
+    --green: #4ade80;
+    --green-soft: #11301f;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-pop: 0 10px 30px rgb(0 0 0 / 0.5);
+    --chart-bench: #6b7588;
+    color-scheme: dark;
+  }
+}
+
+/* Gain/loss convention */
+:root,
+:root[data-updown="cn"] {
+  --gain: var(--red);
+  --gain-soft: var(--red-soft);
+  --loss: var(--green);
+  --loss-soft: var(--green-soft);
+}
+:root[data-updown="west"] {
+  --gain: var(--green);
+  --gain-soft: var(--green-soft);
+  --loss: var(--red);
+  --loss-soft: var(--red-soft);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-on-accent: var(--on-accent);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-info-soft: var(--info-soft);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-gain: var(--gain);
+  --color-gain-soft: var(--gain-soft);
+  --color-loss: var(--loss);
+  --color-loss-soft: var(--loss-soft);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --shadow-card: var(--shadow);
+  --shadow-pop: var(--shadow-pop);
+  --radius-card: 12px;
+}
+
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--accent);
+  accent-color: var(--accent);
+}
+
+/* Figures line up in every table and number. */
+.num,
+table,
+input[inputmode="decimal"] {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+a {
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+/* Native date/time pickers follow the theme */
+input[type="date"],
+input[type="datetime-local"] {
+  color-scheme: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

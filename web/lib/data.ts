@@ -1,0 +1,291 @@
+import "server-only";
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { supabaseServer } from "@/lib/supabase/server";
+import type { Database } from "@/lib/database.types";
+
+// Every read the website makes, in one place. All of them run as the logged-in user, so
+// row-level security filters the results: a student can only ever receive their own rows.
+
+type T = Database["public"]["Tables"];
+type V = Database["public"]["Views"];
+export type Settings = V["current_settings"]["Row"];
+export type TradingWindow = T["trading_windows"]["Row"];
+export type Order = T["orders"]["Row"];
+export type Execution = T["executions"]["Row"];
+export type Security = T["securities"]["Row"];
+export type LeaderRow = T["leaderboard_snapshots"]["Row"];
+export type Stats = T["stats_snapshots"]["Row"];
+
+export const COMP_COOKIE = "competition";
+
+export type Holding = {
+  security_id: string;
+  shares: string;
+  price_local: string;
+  price_date: string;
+  currency: string;
+  fx_usd_per_unit: string;
+  fx_date: string;
+  value_usd: string;
+  price_source: string;
+};
+
+export type CompetitionRef = {
+  id: string;
+  slug: string;
+  name: string;
+  dataset: string;
+  participant: { id: string; status: string; display_name: string } | null;
+  isAdmin: boolean;
+};
+
+/** Read every row of a query, page by page (the API returns at most 1,000 rows at a time). */
+async function all<R>(page: (from: number, to: number) => PromiseLike<{ data: R[] | null; error: unknown }>) {
+  const out: R[] = [];
+  const size = 1000;
+  for (let from = 0; ; from += size) {
+    const { data, error } = await page(from, from + size - 1);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if (!data || data.length < size) return out;
+  }
+}
+
+export const getUser = cache(async () => {
+  const sb = await supabaseServer();
+  const { data } = await sb.auth.getUser();
+  return data.user;
+});
+
+/** The competitions this user takes part in or organizes. */
+export const getCompetitions = cache(async (): Promise<CompetitionRef[]> => {
+  const user = await getUser();
+  if (!user) return [];
+  const sb = await supabaseServer();
+  const [parts, admins] = await Promise.all([
+    sb.from("participants").select("id, status, display_name, competition_id, competitions!participants_competition_id_fkey(id, slug, name, dataset)")
+      .eq("user_id", user.id),
+    sb.from("competition_admins").select("competition_id, competitions(id, slug, name, dataset)").eq("user_id", user.id),
+  ]);
+  if (parts.error) throw parts.error;
+  if (admins.error) throw admins.error;
+  const map = new Map<string, CompetitionRef>();
+  for (const p of parts.data ?? []) {
+    const c = p.competitions;
+    if (!c) continue;
+    map.set(c.id, { ...c, participant: { id: p.id, status: p.status, display_name: p.display_name }, isAdmin: false });
+  }
+  for (const a of admins.data ?? []) {
+    const c = a.competitions;
+    if (!c) continue;
+    const prev = map.get(c.id);
+    map.set(c.id, prev ? { ...prev, isAdmin: true } : { ...c, participant: null, isAdmin: true });
+  }
+  // Real competitions first, then practice and demo ones.
+  const order = (c: CompetitionRef) => (c.dataset === "REAL" ? 0 : 1);
+  return [...map.values()].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
+});
+
+/** The competition currently shown: the one remembered in a cookie, else the first. */
+export const getCurrent = cache(async (): Promise<CompetitionRef | null> => {
+  const comps = await getCompetitions();
+  if (comps.length === 0) return null;
+  const chosen = (await cookies()).get(COMP_COOKIE)?.value;
+  return comps.find((c) => c.id === chosen) ?? comps[0];
+});
+
+export const getSettings = cache(async (competitionId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("current_settings").select("*").eq("competition_id", competitionId).maybeSingle();
+  return data;
+});
+
+export const getWindows = cache(async (competitionId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("trading_windows").select("*").eq("competition_id", competitionId)
+    .order("opens_at");
+  return data ?? [];
+});
+
+export const getLatestNav = cache(async (participantId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("nav_snapshots").select("*").eq("participant_id", participantId)
+    .order("date", { ascending: false }).limit(1).maybeSingle();
+  if (!data) return null;
+  return { ...data, holdings: (data.holdings ?? []) as unknown as Holding[] };
+});
+
+/** The two most recent valuations (to show each holding's price change on the day). */
+export const getRecentNavs = cache(async (participantId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("nav_snapshots").select("date, holdings").eq("participant_id", participantId)
+    .order("date", { ascending: false }).limit(2);
+  return (data ?? []).map((r) => ({ date: r.date, holdings: (r.holdings ?? []) as unknown as Holding[] }));
+});
+
+export const getNavSeries = cache(async (participantId: string) => {
+  const sb = await supabaseServer();
+  return all((from, to) => sb.from("nav_snapshots").select("date, nav, cumulative_return, status")
+    .eq("participant_id", participantId).order("date").range(from, to));
+});
+
+export type SeriesPoint = { date: string; nav: string; cumulative_return: string | null; status: string };
+
+/** Everyone's value history in this competition (performance only, never holdings). */
+export const getCompetitionSeries = cache(async (competitionId: string) => {
+  const sb = await supabaseServer();
+  const rows = await all((from, to) => sb.from("public_nav_series")
+    .select("participant_id, display_name, is_benchmark, date, nav, cumulative_return, status")
+    .eq("competition_id", competitionId).order("date").order("participant_id").range(from, to));
+  const by = new Map<string, { id: string; name: string; isBenchmark: boolean; points: SeriesPoint[] }>();
+  for (const r of rows) {
+    if (!r.participant_id || !r.date) continue;
+    const s = by.get(r.participant_id) ?? { id: r.participant_id, name: r.display_name ?? "", isBenchmark: !!r.is_benchmark, points: [] };
+    s.points.push({ date: r.date, nav: String(r.nav), cumulative_return: r.cumulative_return === null ? null : String(r.cumulative_return), status: String(r.status) });
+    by.set(r.participant_id, s);
+  }
+  return [...by.values()];
+});
+
+export const getLatestStats = cache(async (participantId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("stats_snapshots").select("*").eq("participant_id", participantId)
+    .order("as_of", { ascending: false }).limit(1).maybeSingle();
+  return data;
+});
+
+export const getLeaderboard = cache(async (competitionId: string) => {
+  const sb = await supabaseServer();
+  const { data: last } = await sb.from("leaderboard_snapshots").select("as_of").eq("competition_id", competitionId)
+    .order("as_of", { ascending: false }).limit(1).maybeSingle();
+  if (!last) return { asOf: null as string | null, rows: [] as LeaderRow[], previous: [] as LeaderRow[] };
+  const [{ data }, { data: prevDay }] = await Promise.all([
+    sb.from("leaderboard_snapshots").select("*").eq("competition_id", competitionId).eq("as_of", last.as_of).order("rank_return"),
+    sb.from("leaderboard_snapshots").select("as_of").eq("competition_id", competitionId).lt("as_of", last.as_of)
+      .order("as_of", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const { data: previous } = prevDay
+    ? await sb.from("leaderboard_snapshots").select("*").eq("competition_id", competitionId).eq("as_of", prevDay.as_of)
+    : { data: [] as LeaderRow[] };
+  return { asOf: last.as_of, rows: data ?? [], previous: previous ?? [] };
+});
+
+export type OrderWithFill = Order & { executions: Execution | null; securities: Pick<Security, "name" | "currency" | "symbol"> | null };
+
+export const getOrders = cache(async (participantId: string): Promise<OrderWithFill[]> => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("orders").select("*, executions(*), securities(name, currency, symbol)")
+    .eq("participant_id", participantId).order("submitted_at", { ascending: false }).limit(500);
+  return (data ?? []) as unknown as OrderWithFill[];
+});
+
+export const getCorporateEntries = cache(async (participantId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("ledger_entries").select("*")
+    .eq("participant_id", participantId)
+    .in("kind", ["DIVIDEND_REINVEST", "DIVIDEND_RESIDUAL_CASH", "DIVIDEND_CASH", "SPLIT", "FEE"])
+    .order("effective_at", { ascending: false });
+  return data ?? [];
+});
+
+export const getCash = cache(async (participantId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("cash_balances").select("*").eq("participant_id", participantId).maybeSingle();
+  return data;
+});
+
+export const getPositions = cache(async (participantId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("positions").select("security_id, shares").eq("participant_id", participantId);
+  return (data ?? []).filter((p) => p.security_id && Number(p.shares) > 0) as { security_id: string; shares: number }[];
+});
+
+/** Which price feed belongs to a competition's data set: demo competitions only see demo securities. */
+export function feedFor(dataset: string) {
+  return dataset === "SYNTHETIC" ? "SYNTHETIC" : dataset === "TEST" ? "TEST" : "YAHOO";
+}
+
+export const getSecurities = cache(async (dataset: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("securities").select("*, exchanges(name)").eq("feed", feedFor(dataset)).order("name");
+  return (data ?? []) as (Security & { exchanges: { name: string } | null })[];
+});
+
+/** The latest close of each security (logged-in users only: data licensing). */
+export const getLastCloses = cache(async (securityIds: string[]) => {
+  if (securityIds.length === 0) return new Map<string, { close: string; date: string }>();
+  const sb = await supabaseServer();
+  const since = new Date(Date.now() - 1000 * 60 * 60 * 24 * 400).toISOString().slice(0, 10);
+  const rows = await all((from, to) => sb.from("prices").select("security_id, date, close")
+    .in("security_id", securityIds).gte("date", since).order("date", { ascending: false }).range(from, to));
+  const out = new Map<string, { close: string; date: string }>();
+  for (const r of rows) if (!out.has(r.security_id)) out.set(r.security_id, { close: String(r.close), date: r.date });
+  return out;
+});
+
+export const getSecurityMap = cache(async (dataset: string) => {
+  const list = await getSecurities(dataset);
+  return new Map(list.map((s) => [s.id, s]));
+});
+
+// ---- organizers ----------------------------------------------------------------------------
+
+export const getParticipants = cache(async (competitionId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("participants").select("*").eq("competition_id", competitionId)
+    .eq("is_benchmark", false).order("joined_at");
+  return data ?? [];
+});
+
+export const getInvites = cache(async (competitionId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("invite_codes").select("*").eq("competition_id", competitionId)
+    .order("created_at", { ascending: false });
+  return data ?? [];
+});
+
+export const getExceptions = cache(async (competitionId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("data_exceptions").select("*")
+    .or(`competition_id.eq.${competitionId},competition_id.is.null`)
+    .order("status").order("last_seen", { ascending: false }).limit(200);
+  return data ?? [];
+});
+
+export const getJobRuns = cache(async (competitionId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("job_runs").select("*").eq("competition_id", competitionId)
+    .order("started_at", { ascending: false }).limit(60);
+  return data ?? [];
+});
+
+export const getAudit = cache(async (competitionId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("audit_log").select("*").eq("competition_id", competitionId)
+    .order("at", { ascending: false }).limit(200);
+  return data ?? [];
+});
+
+export const getRecomputes = cache(async (competitionId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("recompute_requests").select("*").eq("competition_id", competitionId)
+    .order("requested_at", { ascending: false }).limit(50);
+  return data ?? [];
+});
+
+export const getSettingsHistory = cache(async (competitionId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("competition_settings").select("*").eq("competition_id", competitionId)
+    .order("version", { ascending: false });
+  return data ?? [];
+});
+
+// ---- public (logged out) --------------------------------------------------------------------
+
+/** The landing page: real competitions' public facts (name, rules, schedule). */
+export const getPublicCompetitions = cache(async () => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("competitions").select("id, slug, name, dataset").order("created_at");
+  return data ?? [];
+});

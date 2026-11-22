@@ -35,6 +35,8 @@ A closed class competition whose fairness rules are enforced by the database, no
 ## Brand Commitments
 - Name: "Fudan EMF Global Investment Challenge" (working title).
 - Official Fudan University / EMF branding is approved for use. The logo file has not been supplied yet; never recreate or approximate it.
+- Visual standing preference (chosen 2026-11-22): the category standard, a familiar brokerage-app layout, played straight. The quality bar is Robinhood and Futu moomoo.
+- Gain/loss colour convention is a per-user setting: red = up (China) or green = up (West). A + / − sign is always shown.
 
 ## Evidence on Hand
 - Demo competition (synthetic data) with students Alice, Ben, Chen, Divya and admins admin1/admin2 (`engine/demo.py`, `engine/db/seed_demo.py`).

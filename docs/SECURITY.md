@@ -38,6 +38,13 @@ This explains, in plain language, why students can't cheat. All rules are enforc
 - 17 cheating attempts as a student (change a price, give yourself cash, backdate an order, make yourself admin, …) are refused. 6 of them are also refused for admins.
 - **Real web API attack:** log in as Alice through Supabase and try to write prices, orders, the ledger and settings over HTTP. All are refused.
 - Deliberate-bug checks: weakening a policy, a trigger, the row lock or a permission each makes a test fail.
+- **Organizer approval through the real web API** (regression test, 2026-11-22): the "never negative" ledger check is checked at COMMIT, after the secure function has returned, so it must run with the owner's rights (`security definer`). Before the fix, it ran with the website user's rights and refused every approval.
+
+## The website (`web/`)
+- It uses only the public anon key plus the user's own login cookie. The service key never reaches it.
+- It reads through row-level security and writes only through the secure functions above, so a bug in the website cannot weaken a rule. Hidden buttons are convenience, not security.
+- Browser tests check that Alice sees only her own holdings and orders, that `/admin` refuses her, and that rejected orders show the database's reason.
+- Basic security headers: no framing, no MIME sniffing, a strict referrer policy.
 
 ## Known limitations
 - Anyone can create a login account, but **joining needs an invite code and admin approval**.
