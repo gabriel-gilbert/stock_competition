@@ -28,7 +28,7 @@ A closed class competition whose fairness rules are enforced by the database, no
 - The website never calculates money or decides whether an order is allowed. It calls the database's secure functions and reads views that row-level security filters.
 - Cash is USD only; trades convert at the execution-day FX rate. Max 10 holdings, no short selling, no crypto or futures.
 - Classmates see each other's performance (value, return, volatility, Sharpe, rank, number of holdings) but not holdings by default (`holdings_visibility`).
-- Three leaderboards (return, Sharpe, risk-adjusted score); the risk-adjusted score needs at least 63 daily returns.
+- Three leaderboards: absolute return, risk-adjusted score (R − λ·σ·√(T/252)), and combined (average of the two ranks). Risk-adjusted and combined need at least 63 daily returns. Sharpe and volatility are shown as statistics.
 - Language: English only.
 - Yahoo data licensing: prices are shown only to logged-in users.
 
