@@ -18,6 +18,7 @@ from engine.db import jobs, repository
 from engine.db.connection import connect
 from engine.models import OrderKind, OrderSide
 from engine.orders import OrderRequest
+from engine.settings import TradingMode
 from engine.tests.helpers import (DEADLINE, FRIDAY, IN_WINDOW, SAT, WINDOW, D, flat_market, make_comp, run,
                                   run_through, utc)
 
@@ -25,7 +26,8 @@ from .conftest import add_participant, claims_only, create_competition, load_mar
 
 BEFORE_WINDOW = utc(2026, 1, 20)
 B, S = OrderSide.BUY, OrderSide.SELL
-W, I = OrderKind.WINDOW, OrderKind.INITIAL
+W, I, C = OrderKind.WINDOW, OrderKind.INITIAL, OrderKind.CONTINUOUS
+MON = utc(2026, 2, 2, 1, 0)  # Monday 09:00 Beijing: before Seoul's and New York's Monday close
 
 
 def job_now(d: date):
@@ -35,17 +37,17 @@ def job_now(d: date):
     return utc(nxt.year, nxt.month, nxt.day, 0, 30)
 
 
-@pytest.fixture
-def twin(conn):
+def build_twin(conn, **settings_kw):
     """The same competition twice: in the Python engine and in the database, run through 30 Jan."""
     market = flat_market()
-    py = make_comp(market, participants=("p1",))
+    windows = settings_kw.pop("windows", (WINDOW,))
+    py = make_comp(market, windows=windows, participants=("p1",), **settings_kw)
     alloc = [("US:AAA", D("0.5")), ("US:BBB", D("0.3"))]
     py.submit_initial_portfolio("p1", alloc, SAT)
     run_through(py, date(2026, 1, 30))
 
     load_market(conn, market)
-    cid, _ = create_competition(conn, py.settings, [WINDOW])
+    cid, _ = create_competition(conn, py.settings, list(windows))
     uid, pid = add_participant(conn, cid, "P1")
     with claims_only(conn, uid):
         conn.execute("select * from private.submit_initial_portfolio_at(%s, %s::jsonb, %s)",
@@ -53,6 +55,17 @@ def twin(conn):
     for d in [x for x in (FRIDAY + timedelta(days=i) for i in range(29)) if x.weekday() < 5]:
         jobs.run_job(conn, cid, d, job_now(d))
     return dict(py=py, cid=cid, uid=uid, pid=pid)
+
+
+@pytest.fixture
+def twin(conn):
+    return build_twin(conn)
+
+
+@pytest.fixture
+def twin_continuous(conn):
+    return build_twin(conn, windows=(), trading_mode=TradingMode.CONTINUOUS, fractional_shares=True,
+                      transaction_cost_bps=D("5"), transaction_cost_cap_usd=D("10"))
 
 
 def codes(reason):
@@ -97,12 +110,30 @@ SCENARIOS = {
 }
 
 
-@pytest.mark.parametrize("name", list(SCENARIOS))
-def test_sql_validation_matches_python(conn, twin, name):
+# Trading any time: same checks, plus the "sell must close first" cash rule and buys-only eligibility.
+CONTINUOUS_SCENARIOS = {
+    "c valid buy": [(MON, C, R("US:ETF", B, "1000"))],
+    "c fractional sell": [(MON, C, R("US:AAA", S, qty="0.5"))],
+    "c before deadline": [(SAT, C, R("US:ETF", B, "1000"))],
+    "c too expensive": [(MON, C, R("US:ETF", B, "200000.01"))],
+    "c ineligible buy": [(MON, C, R("US:OFF", B, "1000"))],
+    "c ineligible sell is only a holdings question": [(MON, C, R("US:OFF", S, qty="1"))],
+    # cash 200,000 + Apple sale 4,999.9 sh x 100 = 699,990 (the initial buys paid the $10 fee in shares)
+    "c same close funds the buy": [(MON, C, R("US:AAA", S, all_=True)), (MON, C, R("US:ETF", B, "699990"))],
+    "c same close, too much": [(MON, C, R("US:AAA", S, all_=True)), (MON, C, R("US:ETF", B, "699990.01"))],
+    "c later close can't fund an earlier one": [(MON, C, R("US:AAA", S, all_=True)), (MON, C, R("KR:DDD", B, "300000"))],
+    "c earlier buy within cash": [(MON, C, R("US:AAA", S, all_=True)), (MON, C, R("KR:DDD", B, "200000"))],
+    "c two buys over budget": [(MON, C, R("US:ETF", B, "150000")), (MON, C, R("US:LEV", B, "50000.01"))],
+    "c holdings limit": [(MON, C, R(f"US:S{i}", B, "1000")) for i in range(1, 10)],
+    "c window order in continuous mode": [(MON, W, R("US:ETF", B, "1000"))],
+}
+
+
+def _check_parity(conn, twin, steps):
     py = copy.deepcopy(twin["py"])
     got_py, got_sql = [], []
     with conn.transaction(force_rollback=True):
-        for at, kind, req in SCENARIOS[name]:
+        for at, kind, req in steps:
             o = py.submit_order("p1", req, at, kind=kind)
             got_py.append((o.status.value, codes(o.reason)))
             with claims_only(conn, twin["uid"]):
@@ -112,6 +143,30 @@ def test_sql_validation_matches_python(conn, twin, name):
             got_sql.append((r["status"], codes(r["reason"])))
     assert got_sql == got_py
     assert any(s == "ACCEPTED" for s, _ in got_py) or any(c for _, c in got_py)  # scenario is meaningful
+    return got_py
+
+
+@pytest.mark.parametrize("name", list(SCENARIOS))
+def test_sql_validation_matches_python(conn, twin, name):
+    _check_parity(conn, twin, SCENARIOS[name])
+
+
+@pytest.mark.parametrize("name", list(CONTINUOUS_SCENARIOS))
+def test_sql_continuous_validation_matches_python(conn, twin_continuous, name):
+    _check_parity(conn, twin_continuous, CONTINUOUS_SCENARIOS[name])
+
+
+def test_continuous_mode_refuses_window_orders_and_windows_mode_refuses_continuous(conn, twin):
+    got = _check_parity(conn, twin, [(IN_WINDOW, C, R("US:ETF", B, "1000"))])
+    assert got == [("REJECTED", ["WINDOW_CLOSED"])]
+
+
+def test_next_close_matches_the_engine(conn, twin):
+    m = twin["py"].market
+    for mic in ("XNYS", "XKRX", "XTKS", "ARCX"):
+        for at in (MON, utc(2026, 2, 2, 20, 59), utc(2026, 2, 2, 21, 0), utc(2026, 2, 7, 12), utc(2026, 2, 6, 23)):
+            sql = conn.execute("select public.next_close(%s, %s) as t", [mic, at]).fetchone()["t"]
+            assert sql == m.next_close(mic, at), (mic, at)
 
 
 def test_database_run_matches_python_engine_exactly(conn, twin):

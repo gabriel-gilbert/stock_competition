@@ -5,18 +5,36 @@ import { Plus, Trash2 } from "lucide-react";
 import { submitInitialPortfolio, submitOrder } from "@/lib/actions";
 import { Result, Submit } from "@/components/form";
 import { btn, cx, field } from "@/components/ui";
-import { shares as fmtShares, usd } from "@/lib/format";
+import { beijing, shares as fmtShares, usd } from "@/lib/format";
+import { estimateFee, type FeeRule } from "@/lib/fees";
 
-export type SecOption = { id: string; name: string; currency: string; exchange: string; lastClose?: string };
-export type PosOption = { id: string; name: string; shares: number };
+export type SecOption = { id: string; name: string; currency: string; exchange: string; mic: string; lastClose?: string };
+export type PosOption = { id: string; name: string; shares: number; mic: string };
+export type CloseInfo = Record<string, { name: string; next_close: string }>;
+function feeText(fee: FeeRule) {
+  if (!fee.bps) return "No transaction cost.";
+  return `Fee ${(fee.bps / 100).toFixed(2)}% of the trade${fee.cap !== null ? `, at most ${usd(fee.cap)}` : ""}.`;
+}
+
+/** "Fills at the Nasdaq close, Tue 25 Nov 2026, 05:00 Beijing" */
+function FillsAt({ mic, closes }: { mic?: string; closes: CloseInfo }) {
+  const c = mic ? closes[mic] : undefined;
+  if (!c) return null;
+  return (
+    <p className="rounded-lg bg-info-soft px-3 py-2 text-[13px] text-accent-ink" data-testid="fills-at">
+      Fills at the <strong className="font-semibold">{c.name}</strong> close, {beijing(c.next_close, { weekday: true })}.
+    </p>
+  );
+}
 
 function newKey() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now() + Math.random());
 }
 
 /** One buy or sell. There is deliberately no price and no time field: the database sets both. */
-export function OrderForm({ securities, positions, cash, pendingBuys }: {
+export function OrderForm({ securities, positions, cash, pendingBuys, closes, fee, continuous }: {
   securities: SecOption[]; positions: PosOption[]; cash: number; pendingBuys: number;
+  closes: CloseInfo; fee: FeeRule; continuous: boolean;
 }) {
   const [key, setKey] = useState(newKey);
   // A fresh duplicate-protection key after every accepted order; a double click reuses the same one.
@@ -28,7 +46,12 @@ export function OrderForm({ securities, positions, cash, pendingBuys }: {
   const [side, setSide] = useState<"BUY" | "SELL">("BUY");
   const [sellAll, setSellAll] = useState(false);
   const [sellId, setSellId] = useState(positions[0]?.id ?? "");
+  const [buyId, setBuyId] = useState("");
+  const [amount, setAmount] = useState("");
   const held = positions.find((p) => p.id === sellId);
+  const buying = securities.find((s) => s.id === buyId);
+  const amountNum = Number(amount.replace(/[,\s$]/g, ""));
+  const estFee = estimateFee(amountNum, fee);
   const available = Math.max(0, cash - pendingBuys);
 
   return (
@@ -50,7 +73,7 @@ export function OrderForm({ securities, positions, cash, pendingBuys }: {
         <>
           <div>
             <label htmlFor="security" className={field.label}>Security</label>
-            <select id="security" name="security" required defaultValue="" className={field.input}>
+            <select id="security" name="security" required value={buyId} onChange={(e) => setBuyId(e.target.value)} className={field.input}>
               <option value="" disabled>Choose a security…</option>
               {securities.map((s) => (
                 <option key={s.id} value={s.id}>{s.name} · {s.id} · {s.currency}</option>
@@ -62,13 +85,17 @@ export function OrderForm({ securities, positions, cash, pendingBuys }: {
             <div className="relative">
               <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">$</span>
               <input id="amount" name="amount" inputMode="decimal" required placeholder="50,000" autoComplete="off"
-                className={field.input + " pl-7"} />
+                value={amount} onChange={(e) => setAmount(e.target.value)} className={field.input + " pl-7"} />
             </div>
             <p className={field.hint}>
-              About {usd(available, { decimals: 0 })} available{pendingBuys > 0 && <> after {usd(pendingBuys, { decimals: 0 })} of pending buys</>}.
-              Sells in this window add to it. Shares are bought at the next close; leftover cash stays in your account.
+              About {usd(available, { decimals: 0 })} available{pendingBuys > 0 && <> after {usd(pendingBuys, { decimals: 0 })} of pending buys</>}.{" "}
+              {continuous
+                ? "Pending sells that close before or with this buy add to it."
+                : "Sells in this window add to it."}{" "}
+              {estFee > 0 ? <>Fee about {usd(estFee)} ({feeText(fee).replace(/^Fee /, "").replace(/\.$/, "")}).</> : feeText(fee)}
             </p>
           </div>
+          {continuous && <FillsAt mic={buying?.mic} closes={closes} />}
         </>
       ) : (
         <>
@@ -86,8 +113,10 @@ export function OrderForm({ securities, positions, cash, pendingBuys }: {
             <div>
               <label htmlFor="quantity" className={field.label}>Shares to sell</label>
               <input id="quantity" name="quantity" inputMode="decimal" required placeholder="100" autoComplete="off" className={field.input} />
+              <p className={field.hint}>Fractions of a share are allowed. {feeText(fee)}</p>
             </div>
           )}
+          {continuous && <FillsAt mic={held?.mic} closes={closes} />}
         </>
       )}
 
@@ -95,7 +124,7 @@ export function OrderForm({ securities, positions, cash, pendingBuys }: {
       <Result state={state} />
       <p className="text-[13px] text-muted">
         You choose what and how much. The price is the first official market close after you submit, so nobody can
-        trade on prices they already know.
+        trade on prices they already know.{continuous && " The trade appears about an hour after that close."}
       </p>
     </form>
   );

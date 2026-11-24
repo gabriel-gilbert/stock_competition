@@ -93,6 +93,7 @@ class OrderSide(str, Enum):
 class OrderKind(str, Enum):
     INITIAL = "INITIAL"  # launch portfolio
     WINDOW = "WINDOW"  # monthly trading window
+    CONTINUOUS = "CONTINUOUS"  # any time during the competition, fills at the next close
 
 
 class OrderStatus(str, Enum):

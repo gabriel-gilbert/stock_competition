@@ -60,7 +60,19 @@ def secs(conn):
     for sid, mic, ccy in [("XNAS:TST1", "XNAS", "USD"), ("XNAS:TST2", "XNAS", "USD"), ("XKRX:TST3", "XKRX", "KRW")]:
         conn.execute("insert into public.securities (id, symbol, mic, currency, name, kind) values (%s,%s,%s,%s,%s,'EQUITY')",
                      [sid, sid.split(":")[1], mic, ccy, sid])
+    # Full price history is only downloaded for securities someone holds or has an open order in.
+    for sid in TEST_SECS:
+        make_active(conn, sid)
     return conn
+
+
+def make_active(conn, sid):
+    cid = conn.execute("insert into public.competitions (slug, name, dataset) values (%s, 'MU test', 'TEST') returning id",
+                       [f"mu-{sid.lower().replace(':', '-')}"]).fetchone()["id"]
+    pid = conn.execute("insert into public.participants (competition_id, display_name, status, is_benchmark) "
+                       "values (%s, 'holder', 'APPROVED', true) returning id", [cid]).fetchone()["id"]
+    conn.execute("insert into public.orders (competition_id, participant_id, security_id, side, kind, amount_usd, status) "
+                 "values (%s, %s, %s, 'BUY', 'INITIAL', 1000, 'ACCEPTED')", [cid, pid, sid])
 
 
 def full(v="100"):
@@ -83,14 +95,18 @@ def issues(conn, kind):
 def test_first_run_stores_everything_and_marks_completeness(secs):
     split = CorporateAction("XNAS:TST1:SPLIT:2026-11-16", "XNAS:TST1", ActionKind.SPLIT, date(2026, 11, 16), ratio=D("2"))
     p = FakePrices({s: full() for s in TEST_SECS}, actions={"XNAS:TST1": [split]})
+    # The risk-free update re-checks the last 10 days it already has (real local data may exist)
+    last_rf = secs.execute("select max(date) as d from public.risk_free_rates where dataset = 'REAL'").fetchone()["d"]
+    rf_from = last_rf - timedelta(days=10) if last_rf else SESSIONS[0]
     r = run(secs, p)
     assert r.failures == [] and r.bars_inserted == 30 and r.actions_inserted == 1
     assert {through(secs, s) for s in TEST_SECS} >= {date(2026, 11, 20)}
     # (rates already in the database, e.g. real ones from an earlier download, are kept as they are)
     assert secs.execute("select count(*) as n from public.fx_rates where dataset = 'REAL' and currency = 'KRW' "
                         "and date = any(%s)", [SESSIONS]).fetchone()["n"] == 10
+    covered = [d for d in SESSIONS if d >= rf_from]
     assert secs.execute("select count(*) as n from public.risk_free_rates where dataset = 'REAL' "
-                        "and date = any(%s)", [SESSIONS]).fetchone()["n"] == 10
+                        "and date = any(%s)", [covered]).fetchone()["n"] == len(covered)
     job = secs.execute("select * from public.job_runs where job = 'market_data' order by id desc limit 1").fetchone()
     assert job["status"] == "SUCCESS"
 
@@ -171,3 +187,12 @@ def test_suspicious_jump_is_flagged(secs):
     data["XNAS:TST1"].update({d: "300" for d in SESSIONS[-2:]})
     run(secs, FakePrices(data))
     assert issues(secs, "SUSPICIOUS_MOVE")
+
+
+def test_only_held_or_ordered_securities_are_downloaded(secs):
+    secs.execute("insert into public.securities (id, symbol, mic, currency, name, kind) "
+                 "values ('XNAS:IDLE', 'IDLE', 'XNAS', 'USD', 'Nobody holds me', 'EQUITY')")
+    prices = FakePrices({sid: full() for sid in TEST_SECS + ["XNAS:IDLE"]})
+    run_update(secs, providers(prices), now=NOW, since=date(2026, 11, 9), only=TEST_SECS + ["XNAS:IDLE"])
+    assert "XNAS:IDLE" not in prices.calls
+    assert set(TEST_SECS) <= set(prices.calls)

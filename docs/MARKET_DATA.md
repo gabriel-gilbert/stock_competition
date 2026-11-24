@@ -25,7 +25,7 @@ If it fails, it retries once 10 minutes later. Both steps are safe to repeat. Gi
 ## How raw data is cleaned
 - Prices arrive as binary floats (342.55999755859375) and are rounded to 4 decimals.
 - **As-traded prices:** Yahoo rewrites old prices after a split. We store the price that actually traded, and record the split separately. The engine then multiplies holdings, so a split never creates a gain or loss.
-- **Today's unfinished price is never stored:** a close is accepted only 2 hours after the exchange's official close.
+- **Today's unfinished price is never stored:** a close is accepted only 45 minutes after the exchange's official close (so trades can appear about an hour after the close; later corrections by Yahoo go through the correction rules).
 - London (pence), Johannesburg and Tel Aviv minor units are converted to GBP, ZAR and ILS.
 - ETF capital-gains distributions are added to that day's dividend.
 

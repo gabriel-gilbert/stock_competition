@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUp, Clock } from "lucide-react";
 import {
   getCompetitionSeries, getCurrent, getLatestNav, getLatestStats, getLeaderboard, getNavSeries, getOrders, getRecentNavs,
-  getSecurityMap, getSettings, getWindows,
+  getNextCloses, getSecurityMap, getSettings, getWindows,
 } from "@/lib/data";
 import { beijing, beijingDate, day, integer, pct, ratio, shares, usd, until } from "@/lib/format";
 import { initialOpen, nextWindow, openWindow } from "@/lib/windows";
@@ -51,21 +51,27 @@ export default async function Dashboard() {
   const prevRank = board.previous.find((r) => r.participant_id === me.id)?.rank_return ?? null;
   const ahead = mine ? board.rows.find((r) => r.rank_return === mine.rank_return - 1) : undefined;
   const behind = mine ? board.rows.find((r) => r.rank_return === mine.rank_return + 1) : undefined;
-  const open = openWindow(windows, now);
-  const next = nextWindow(windows, now);
+  const continuous = settings?.trading_mode === "CONTINUOUS";
+  const open = continuous ? null : openWindow(windows, now);
+  const next = continuous ? null : nextWindow(windows, now);
   const initial = initialOpen(settings?.initial_deadline, now);
+  const endedOn = settings?.end_date && settings.end_date < now.toISOString().slice(0, 10) ? settings.end_date : null;
+  // A few of the biggest markets, in the order they close next (Beijing time)
+  const closes = continuous ? [...(await getNextCloses()).values()]
+    .filter((c) => ["XTKS", "XHKG", "XSHG", "XETR", "XLON", "XNYS"].includes(c.mic))
+    .sort((a, b) => a.next_close.localeCompare(b.next_close)).slice(0, 4) : [];
   const pending = orders.filter((o) => o.status === "ACCEPTED");
   const holdings = [...(nav?.holdings ?? [])].sort((a, b) => Number(b.value_usd) - Number(a.value_usd));
   const minObs = settings?.min_risk_observations ?? 63;
 
-  const tradeCta = open || initial;
+  const tradeCta = continuous ? !initial && !endedOn : open || initial;
 
   return (
     <>
       <PageHeader title="Dashboard" sub={`Hi ${me.display_name} · ${beijing(now)}`}>
         {tradeCta && (
           // On laptops the open-window card carries this button; phones need it in the first screen.
-          <Link href="/orders" className={btn.primary + (open ? " lg:hidden" : "")}>
+          <Link href="/orders" className={btn.primary + (open || (continuous && tradeCta) ? " lg:hidden" : "")}>
             {initial && !open ? "Build initial portfolio" : "Place order"} <ArrowRight aria-hidden className="size-4" />
           </Link>
         )}
@@ -88,6 +94,7 @@ export default async function Dashboard() {
 
         <div className="grid gap-4 sm:grid-cols-2 lg:flex lg:flex-col">
           <WindowCard open={open} next={next} initial={initial} deadline={settings?.initial_deadline ?? null} now={now}
+            closes={continuous && tradeCta ? closes.map((c) => ({ name: c.name, at: c.next_close })) : null}
             ended={settings?.end_date && settings.end_date < now.toISOString().slice(0, 10) ? settings.end_date : null} />
           <Link href="/leaderboard" className="group block rounded-[var(--radius-card)] bg-surface p-4 shadow-card ring-1 ring-line/60 transition-shadow duration-150 hover:shadow-pop sm:p-5 lg:flex-1">
             <p className="text-[13px] text-muted">Rank by return</p>
@@ -157,7 +164,7 @@ export default async function Dashboard() {
 
         <Card title="Your orders" action={<Link href="/orders" className="text-sm font-medium text-accent hover:underline">All orders</Link>}>
           {orders.length === 0 ? (
-            <Empty title="No orders yet">{tradeCta ? "Trading is open: place your first order." : "Orders can be placed while a trading window is open."}</Empty>
+            <Empty title="No orders yet">{tradeCta ? "Trading is open: place your first order." : continuous ? "Trading opens after the initial portfolio deadline." : "Orders can be placed while a trading window is open."}</Empty>
           ) : (
             <ul className="-mx-5 divide-y divide-line/70">
               {(pending.length ? pending : orders.slice(0, 4)).map((o) => (
@@ -187,13 +194,31 @@ function gap(higher: number | string, lower: number | string) {
   return `${(Math.abs(Number(higher) - Number(lower)) * 100).toFixed(2)} points`;
 }
 
-function WindowCard({ open, next, initial, deadline, now, ended }: {
+function WindowCard({ open, next, initial, deadline, now, ended, closes }: {
   open: { label: string; closes_at: string } | null;
   next: { label: string; opens_at: string; closes_at: string } | null;
   initial: boolean; deadline: string | null; now: Date; ended: string | null;
+  closes: { name: string; at: string }[] | null;
 }) {
   if (ended && !open) {
     return <Kpi label="Competition" value="Finished" sub={`The last valuation day was ${day(ended)}. Final rankings are on the leaderboard.`} />;
+  }
+  if (closes) {
+    return (
+      <div className="rounded-[var(--radius-card)] bg-accent p-5 text-on-accent shadow-card">
+        <p className="flex items-center gap-2 text-[13px] font-semibold opacity-90"><Clock aria-hidden className="size-4" />Trading is open</p>
+        <p className="mt-1.5 text-[15px] font-semibold">Orders fill at each market&apos;s next close</p>
+        <ul className="mt-2 space-y-0.5 text-[13px] opacity-95">
+          {closes.map((c) => (
+            <li key={c.name} className="flex justify-between gap-3"><span className="truncate">{c.name}</span><span className="num shrink-0">{beijing(c.at).replace(" Beijing", "")}</span></li>
+          ))}
+        </ul>
+        <p className="mt-1 text-[12px] opacity-80">Beijing time</p>
+        <Link href="/orders" className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-surface px-3 text-sm font-semibold text-accent-ink">
+          Place order <ArrowRight aria-hidden className="size-4" />
+        </Link>
+      </div>
+    );
   }
   if (open) {
     return (

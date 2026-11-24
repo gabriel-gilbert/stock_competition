@@ -13,6 +13,8 @@ STUDENT_CALLABLE = {"submit_order", "submit_initial_portfolio", "cancel_order", 
                     "admin_approve_participant", "admin_create_invite", "admin_update_settings",
                     "admin_upsert_window", "admin_set_security_eligibility", "admin_resolve_exception",
                     "admin_request_recompute"}
+# Read-only and harmless: "when is this market's next close?" (public calendar facts, no data access)
+READ_ONLY_CALLABLE = {"next_close", "next_closes"}
 
 
 @pytest.fixture
@@ -57,8 +59,8 @@ def test_only_the_intended_functions_are_callable_from_the_website(conn):
         "where n.nspname in ('public', 'private') and has_function_privilege(%s, p.oid, 'EXECUTE') "
         "and p.proname not in ('is_admin','is_member','owns_participant','admin_of_participant','is_any_admin')",
         [role])}
-    assert callable_by("anon") == set()
-    assert callable_by("authenticated") == STUDENT_CALLABLE
+    assert callable_by("anon") == READ_ONLY_CALLABLE
+    assert callable_by("authenticated") == STUDENT_CALLABLE | READ_ONLY_CALLABLE
 
 
 def test_every_definer_function_pins_its_search_path(conn):

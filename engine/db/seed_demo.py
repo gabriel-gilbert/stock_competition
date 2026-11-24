@@ -97,10 +97,14 @@ def seed(conn: psycopg.Connection) -> str:
         cid = str(conn.execute("insert into public.competitions (slug, name, dataset) values (%s, %s, 'SYNTHETIC') returning id",
                                [DEMO_SLUG, "EMF Global Investment Challenge (DEMO, synthetic data)"]).fetchone()["id"])
         conn.execute(
+            # The demo is the original monthly-window game: say so explicitly (new competitions default
+            # to continuous trading with fractional shares and a capped fee).
             "insert into public.competition_settings (competition_id, version, launch_date, initial_deadline, end_date, "
-            "starting_capital, max_holdings, min_risk_observations) values (%s, 1, %s, %s, %s, %s, %s, %s)",
+            "starting_capital, max_holdings, min_risk_observations, trading_mode, fractional_shares, "
+            "transaction_cost_bps, transaction_cost_cap_usd) values (%s, 1, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             [cid, s.launch_date, s.initial_deadline, s.end_date, s.starting_capital, s.max_holdings,
-             s.min_risk_observations])
+             s.min_risk_observations, s.trading_mode.value, s.fractional_shares, s.transaction_cost_bps,
+             s.transaction_cost_cap_usd])
         window_ids = {}
         for w in demo.WINDOWS:  # historical windows are inserted directly (admins can only create future ones)
             window_ids[w.id] = str(conn.execute(

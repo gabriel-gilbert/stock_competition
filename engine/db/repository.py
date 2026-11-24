@@ -19,7 +19,7 @@ from ..marketdata import MarketData
 from ..models import (ActionKind, CorporateAction, DataException, Exchange, FxRate, Order, OrderKind,
                       OrderSide, OrderStatus, PriceBar, RiskFreeRate, Security, SecurityKind,
                       TradingWindow)
-from ..settings import CompetitionSettings, InitialPriceMode, WindowPriceMode
+from ..settings import CompetitionSettings, InitialPriceMode, TradingMode, WindowPriceMode
 from ..stats import daily_returns
 from ..valuation import HoldingValue, NavSnapshot
 
@@ -50,6 +50,8 @@ def load_settings(conn: psycopg.Connection, competition_id: str) -> CompetitionS
         starting_capital=r["starting_capital"], max_holdings=r["max_holdings"],
         max_position_weight=r["max_position_weight"], fractional_shares=r["fractional_shares"],
         transaction_cost_bps=r["transaction_cost_bps"],
+        transaction_cost_cap_usd=r["transaction_cost_cap_usd"],
+        trading_mode=TradingMode(r["trading_mode"]),
         initial_price_mode=InitialPriceMode(r["initial_price_mode"]),
         window_price_mode=WindowPriceMode(r["window_price_mode"]),
         allow_historical_prices=r["allow_historical_prices"], max_stale_days=r["max_stale_days"],

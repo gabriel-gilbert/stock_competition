@@ -11,6 +11,7 @@ const PLAIN: Record<string, string> = {
   SUBMISSION_CLOSED: "The submission period for this order is over.",
   WINDOW_CLOSED: "Trading is only allowed while a trading window is open.",
   DEADLINE_PASSED: "The initial portfolio deadline has passed.",
+  TRADING_NOT_STARTED: "Trading opens after the initial portfolio deadline.",
   COMPETITION_ENDED: "The competition has ended.",
   INELIGIBLE_SECURITY: "This security is not allowed in this competition.",
   UNKNOWN_SECURITY: "Unknown security.",

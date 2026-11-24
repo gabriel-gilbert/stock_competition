@@ -57,3 +57,19 @@ describe("Beijing time", () => {
     expect(until("2026-03-19T01:00:00Z", now)).toBe("now");
   });
 });
+
+import { estimateFee } from "@/lib/fees";
+
+describe("fee estimate (mirrors the engine: rounded up to the cent, capped)", () => {
+  const rule = { bps: 5, cap: 10 };
+  it("is 0.05% rounded up, never above $10", () => {
+    expect(estimateFee(10000, rule)).toBe(5);
+    expect(estimateFee(1001, rule)).toBe(0.51);
+    expect(estimateFee(50000, rule)).toBe(10);
+    expect(estimateFee(0, rule)).toBe(0);
+  });
+  it("has no cap when none is set, and no fee at 0 bps", () => {
+    expect(estimateFee(50000, { bps: 5, cap: null })).toBe(25);
+    expect(estimateFee(50000, { bps: 0, cap: 10 })).toBe(0);
+  });
+});

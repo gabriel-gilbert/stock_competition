@@ -44,7 +44,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   }
   const { tab: t, done, error } = await searchParams;
   const tab = TABS.find((x) => x.id === t)?.id ?? "participants";
-  const [participants, exceptions] = await Promise.all([getParticipants(comp.id), getExceptions(comp.id)]);
+  const [participants, exceptions, current] = await Promise.all([getParticipants(comp.id), getExceptions(comp.id), getSettings(comp.id)]);
+  const tabs = current?.trading_mode === "CONTINUOUS" ? TABS.filter((x) => x.id !== "windows") : TABS;
   const pendingCount = participants.filter((p) => p.status === "PENDING").length;
   const openIssues = exceptions.filter((e) => e.status === "OPEN").length;
 
@@ -60,7 +61,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       {(done || error) && <div className="mb-4"><Notice tone={error ? "warn" : "info"}>{error ?? done}</Notice></div>}
       <nav aria-label="Organizer sections" className="mb-4 -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <div className="flex w-max gap-1 rounded-lg bg-neutral-soft p-1">
-          {TABS.map((x) => (
+          {tabs.map((x) => (
             <Link key={x.id} href={`/admin?tab=${x.id}`} aria-current={x.id === tab ? "page" : undefined}
               className={cx("flex h-9 items-center rounded-md px-3.5 text-sm font-semibold whitespace-nowrap transition-colors duration-150",
                 x.id === tab ? "bg-surface text-ink shadow-card" : "text-muted hover:text-ink")}>
@@ -169,7 +170,8 @@ async function SettingsTab({ competitionId }: { competitionId: string }) {
   const original = {
     launch_date: s.launch_date, initial_deadline: s.initial_deadline, end_date: s.end_date, starting_capital: s.starting_capital,
     max_holdings: s.max_holdings, max_position_weight: s.max_position_weight, fractional_shares: s.fractional_shares,
-    transaction_cost_bps: s.transaction_cost_bps, initial_price_mode: s.initial_price_mode, window_price_mode: s.window_price_mode,
+    transaction_cost_bps: s.transaction_cost_bps, transaction_cost_cap_usd: s.transaction_cost_cap_usd, trading_mode: s.trading_mode,
+    initial_price_mode: s.initial_price_mode, window_price_mode: s.window_price_mode,
     allow_historical_prices: s.allow_historical_prices, max_stale_days: s.max_stale_days, max_fill_delay_days: s.max_fill_delay_days,
     risk_penalty_lambda: s.risk_penalty_lambda, min_risk_observations: s.min_risk_observations, annualization_days: s.annualization_days,
     allowed_kinds: s.allowed_kinds, holdings_visibility: s.holdings_visibility, leaderboard_public: s.leaderboard_public,
@@ -202,6 +204,12 @@ async function SettingsTab({ competitionId }: { competitionId: string }) {
               <input id="initial_deadline" name="initial_deadline" type="datetime-local" defaultValue={toLocalInput(s.initial_deadline)} className={field.input} />
             </Field>
             {num("starting_capital", "Starting capital (USD)")}
+            <Field label="Trading" htmlFor="trading_mode">
+              <select id="trading_mode" name="trading_mode" defaultValue={s.trading_mode ?? "CONTINUOUS"} className={field.input}>
+                <option value="CONTINUOUS">Any time (fills at each market&apos;s next close)</option>
+                <option value="WINDOWS">Monthly trading windows</option>
+              </select>
+            </Field>
             <Field label="Initial portfolio price" htmlFor="initial_price_mode">
               <select id="initial_price_mode" name="initial_price_mode" defaultValue={s.initial_price_mode ?? ""} className={field.input}>
                 <option value="PREVIOUS_FRIDAY_CLOSE">Previous Friday close</option>
@@ -216,7 +224,8 @@ async function SettingsTab({ competitionId }: { competitionId: string }) {
             </Field>
             {num("max_holdings", "Maximum holdings", undefined, "1")}
             {num("max_position_weight", "Maximum weight of one position", "A fraction, e.g. 0.25 for 25%. Empty = no limit.")}
-            {num("transaction_cost_bps", "Transaction cost (basis points)", "100 bps = 1% of the trade value.")}
+            {num("transaction_cost_bps", "Transaction cost (basis points)", "5 bps = 0.05% of the trade value.")}
+            {num("transaction_cost_cap_usd", "Maximum fee per trade (USD)", "Empty = no maximum.")}
             <div className="sm:col-span-2">
               <p className={field.label}>Allowed security types</p>
               <div className="flex flex-wrap gap-4">

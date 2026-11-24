@@ -7,14 +7,16 @@ from __future__ import annotations
 
 import bisect
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Iterable, Optional
+from zoneinfo import ZoneInfo
 
 from .calendar import require_utc
 from .models import CorporateAction, Exchange, FxRate, PriceBar, RiskFreeRate, Security
 
 USD = "USD"
+ECB_PUBLISHED = time(16, 0)  # ECB reference rates are published around 16:00 Frankfurt time
 
 
 class MarketData:
@@ -139,6 +141,18 @@ class MarketData:
                 return bar
         return None
 
+    def next_close(self, mic: str, after: datetime) -> datetime:
+        """The first official close of exchange `mic` strictly after `after` (UTC): skips weekends,
+        holidays and early closes are respected. Used for "orders fill at the next close"."""
+        after = require_utc(after)
+        ex = self.exchanges[mic]
+        d = after.astimezone(ZoneInfo(ex.tz)).date()
+        for _ in range(40):
+            if d.weekday() < 5 and not self.is_holiday(mic, d) and ex.close_datetime(d) > after:
+                return ex.close_datetime(d)
+            d += timedelta(days=1)
+        raise ValueError(f"no close found for {mic} after {after}")
+
     def is_holiday(self, mic: str, d: date) -> bool:
         return d in self.holidays.get(mic, set())
 
@@ -153,6 +167,15 @@ class MarketData:
         dates = self._fx_dates.get(currency, [])
         i = bisect.bisect_right(dates, d)
         return self._fx[currency][i - 1] if i else None
+
+    def fx_known_at(self, currency: str, moment: datetime) -> Optional[FxRate]:
+        """The latest FX rate already PUBLISHED at `moment`. ECB reference rates appear around
+        16:00 Frankfurt time, so before that the previous business day's rate is the latest known.
+        Used for continuous trading: a trade converts at the rate known at its close, which makes the
+        result the same whether the job runs an hour after the close or the next morning."""
+        local = require_utc(moment).astimezone(ZoneInfo("Europe/Berlin"))
+        known_through = local.date() if local.time() >= ECB_PUBLISHED else local.date() - timedelta(days=1)
+        return self.fx_rate(currency, known_through)
 
     def risk_free(self, d: date) -> Optional[RiskFreeRate]:
         i = bisect.bisect_right(self._rf_dates, d)

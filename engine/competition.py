@@ -18,14 +18,14 @@ from typing import Optional
 
 from .calendar import global_trading_days, require_utc
 from .corporate_actions import apply_corporate_actions
-from .execution import capital_timestamp, execute_batch, inception_date
+from .execution import capital_timestamp, execute_batch, execute_continuous, expected_close, inception_date
 from .leaderboard import LeaderboardRow, build_leaderboard
 from .ledger import EntryKind, Ledger, LedgerEntry, PortfolioState
 from .marketdata import MarketData
 from .models import DataException, Execution, Order, OrderKind, OrderSide, OrderStatus, TradingWindow
 from .money import ZERO, cents_down
 from .orders import OrderRequest, validate_order
-from .settings import CompetitionSettings
+from .settings import CompetitionSettings, TradingMode
 from .stats import PerformanceStats, compute_stats
 from .valuation import NavSnapshot, value_portfolio
 
@@ -124,9 +124,11 @@ class Competition:
 
     # ---- orders ----------------------------------------------------------------------------
     def submit_order(self, participant_id: str, req: OrderRequest, now: datetime,
-                     kind: OrderKind = OrderKind.WINDOW) -> Order:
+                     kind: Optional[OrderKind] = None) -> Order:
         if participant_id not in self.names or participant_id == self.benchmark_id:
             raise PermissionError("unknown participant")
+        if kind is None:
+            kind = OrderKind.CONTINUOUS if self.settings.trading_mode == TradingMode.CONTINUOUS else OrderKind.WINDOW
         return self._submit(participant_id, req, kind, now, actor=participant_id)
 
     def _submit(self, pid: str, req: OrderRequest, kind: OrderKind, now: datetime, actor: str) -> Order:
@@ -192,6 +194,8 @@ class Competition:
     def _submission_open(self, o: Order, now: datetime) -> bool:
         if o.kind == OrderKind.INITIAL:
             return now < self.settings.initial_deadline
+        if o.kind == OrderKind.CONTINUOUS:  # can be cancelled until its close
+            return now < expected_close(o, self.market)
         w = next(w for w in self.windows if w.id == o.window_id)
         return w.is_open(now)
 
@@ -205,10 +209,25 @@ class Competition:
         # 1. execute batches whose submission period has ended
         batches: dict[tuple[str, str], list[Order]] = defaultdict(list)
         for o in self.orders.values():
-            if o.status == OrderStatus.ACCEPTED and not self._submission_open(o, now):
+            if (o.status == OrderStatus.ACCEPTED and o.kind != OrderKind.CONTINUOUS
+                    and not self._submission_open(o, now)):
                 batches[(o.participant_id, o.window_id or "INITIAL")].append(o)
         for key in sorted(batches):
             r = execute_batch(self.ledger, batches[key], self.market, self.settings, windows, now)
+            result.executions += r.executions
+            result.rejected += r.rejected
+            result.exceptions += r.exceptions
+
+        # 1b. continuous orders, per participant, once their initial portfolio has executed
+        continuous: dict[str, list[Order]] = defaultdict(list)
+        for o in self.orders.values():
+            if o.status == OrderStatus.ACCEPTED and o.kind == OrderKind.CONTINUOUS:
+                continuous[o.participant_id].append(o)
+        for pid in sorted(continuous):
+            if any(o.participant_id == pid and o.status == OrderStatus.ACCEPTED and o.kind == OrderKind.INITIAL
+                   for o in self.orders.values()):
+                continue  # the initial portfolio comes first
+            r = execute_continuous(self.ledger, continuous[pid], self.market, self.settings, now)
             result.executions += r.executions
             result.rejected += r.rejected
             result.exceptions += r.exceptions
@@ -234,7 +253,7 @@ class Competition:
                 if old and old.status == "FINAL" and (dirty_from is None or day < dirty_from):
                     continue
                 snap = value_portfolio(self.ledger, pid, self.market, day, self.settings.max_stale_days)
-                if any(o.submitted_at.date() <= day + timedelta(days=1) for o in waiting):
+                if any(self._overdue(o, day) for o in waiting):
                     snap.status = "PROVISIONAL"
                     snap.problems.append(DataException("PENDING_ORDERS", "orders waiting for prices",
                                                        None, day, pid))
@@ -254,6 +273,12 @@ class Competition:
             result.benchmark = self.stats(self.benchmark_id, d)
         self.exceptions += result.exceptions
         return result
+
+    def _overdue(self, o: Order, day: date) -> bool:
+        """Should this still-waiting order already be in the value of `day`?"""
+        if o.kind == OrderKind.CONTINUOUS:
+            return expected_close(o, self.market).date() <= day
+        return o.submitted_at.date() <= day + timedelta(days=1)
 
     def _new_entry_dates(self, pid: str, count_before: int) -> list[date]:
         # Ledger keeps per-participant insertion order internally; use it to find new entries.

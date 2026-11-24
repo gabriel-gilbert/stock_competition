@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { CalendarClock, CircleCheck } from "lucide-react";
-import { getCash, getCurrent, getLastCloses, getOrders, getPositions, getSecurities, getSettings, getWindows } from "@/lib/data";
+import {
+  getCash, getCurrent, getExpectedFills, getLastCloses, getNextCloses, getOrders, getPositions, getSecurities, getSettings,
+  getWindows,
+} from "@/lib/data";
 import { beijing, day, price, shares, until, usd } from "@/lib/format";
 import { plainReason } from "@/lib/errors";
 import { initialOpen, nextWindow, openWindow } from "@/lib/windows";
@@ -27,20 +30,45 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
     getSettings(comp.id), getWindows(comp.id), getOrders(me.id), getSecurities(comp.dataset), getPositions(me.id), getCash(me.id),
   ]);
   const allowed = all.filter((s) => s.eligible && (settings?.allowed_kinds ?? []).includes(s.kind));
-  const names = new Map(all.map((s) => [s.id, s.name]));
-  const open = openWindow(windows, now);
-  const next = nextWindow(windows, now);
+  const byId = new Map(all.map((s) => [s.id, s]));
+  const continuous = settings?.trading_mode === "CONTINUOUS";
+  const window = continuous ? null : openWindow(windows, now);
+  const next = continuous ? null : nextWindow(windows, now);
   const initial = initialOpen(settings?.initial_deadline, now);
-  const hasInitial = orders.some((o) => o.kind === "INITIAL" && o.status !== "REJECTED" && o.status !== "CANCELLED");
-  const pendingBuys = orders.filter((o) => o.status === "ACCEPTED" && o.side === "BUY" && o.kind === "WINDOW")
-    .reduce((s, o) => s + Number(o.amount_usd ?? 0), 0);
-  const closes = await getLastCloses(allowed.map((s) => s.id));
-  const options = allowed.map((s) => ({
-    id: s.id, name: s.name, currency: s.currency, exchange: s.exchanges?.name ?? s.mic, lastClose: closes.get(s.id)?.close,
-  }));
   const ended = settings?.end_date && settings.end_date < now.toISOString().slice(0, 10) ? settings.end_date : null;
-  const canCancel = (o: (typeof orders)[number]) =>
-    o.status === "ACCEPTED" && (o.kind === "INITIAL" ? initial : !!open && o.window_id === open.id);
+  const tradingOpen = continuous ? !initial && !ended : !!window;
+  const hasInitial = orders.some((o) => o.kind === "INITIAL" && o.status !== "REJECTED" && o.status !== "CANCELLED");
+  // Cash already reserved by pending buys (same rule as the database: continuous trading also counts
+  // initial-portfolio buys still waiting for their price).
+  const reserving = continuous ? ["CONTINUOUS", "INITIAL"] : ["WINDOW"];
+  const pendingBuys = orders.filter((o) => o.status === "ACCEPTED" && o.side === "BUY" && reserving.includes(o.kind))
+    .reduce((s, o) => s + Number(o.amount_usd ?? 0), 0);
+  const [closes, nextCloses, fills] = await Promise.all([
+    getLastCloses(allowed.map((s) => s.id)),
+    getNextCloses(),
+    getExpectedFills(orders.map((o) => ({ id: o.id, status: o.status, submitted_at: o.submitted_at, mic: o.securities?.mic ?? "" }))),
+  ]);
+  const options = allowed.map((s) => ({
+    id: s.id, name: s.name, currency: s.currency, exchange: s.exchanges?.name ?? s.mic, mic: s.mic, lastClose: closes.get(s.id)?.close,
+  }));
+  const closeInfo = Object.fromEntries([...nextCloses.values()].map((c) => [c.mic, { name: c.name, next_close: c.next_close }]));
+  const fee = { bps: Number(settings?.transaction_cost_bps ?? 0), cap: settings?.transaction_cost_cap_usd == null ? null : Number(settings.transaction_cost_cap_usd) };
+  /** A pending order can be cancelled until its market's close (continuous) or until its window closes. */
+  const canCancel = (o: (typeof orders)[number]) => {
+    if (o.status !== "ACCEPTED") return false;
+    if (o.kind === "INITIAL") return initial;
+    if (o.kind === "CONTINUOUS") { const f = fills.get(o.id); return !!f && now < new Date(f); }
+    return !!window && o.window_id === window.id;
+  };
+  const pendingText = (o: (typeof orders)[number]) => {
+    const f = fills.get(o.id);
+    const mic = o.securities?.mic;
+    if (o.kind !== "CONTINUOUS" || !f) return "Fills at the next close";
+    const name = (mic && nextCloses.get(mic)?.name) ?? "market";
+    return new Date(f) > now
+      ? `Fills at the ${name} close, ${beijing(f, { weekday: true })}`
+      : `${name} closed ${beijing(f)}; executes within about an hour`;
+  };
 
   return (
     <>
@@ -53,11 +81,17 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
 
       <div className="grid gap-4 lg:grid-cols-5">
         <div className="min-w-0 lg:col-span-2">
-          {open ? (
-            <Card title={<span className="flex items-center gap-2"><CircleCheck aria-hidden className="size-[18px] text-accent" />Window {open.label} is open</span>}>
-              <p className="-mt-1 mb-4 text-sm text-muted">Closes {until(open.closes_at, now)} · {beijing(open.closes_at)}</p>
-              <OrderForm securities={options}
-                positions={positions.map((p) => ({ id: p.security_id, name: names.get(p.security_id) ?? p.security_id, shares: Number(p.shares) }))}
+          {tradingOpen ? (
+            <Card title={<span className="flex items-center gap-2"><CircleCheck aria-hidden className="size-[18px] text-accent" />
+              {continuous ? "Trading is open" : `Window ${window!.label} is open`}</span>}>
+              <p className="-mt-1 mb-4 text-sm text-muted">
+                {continuous
+                  ? "Every order fills at its market's next official close."
+                  : <>Closes {until(window!.closes_at, now)} · {beijing(window!.closes_at)}</>}
+              </p>
+              <OrderForm securities={options} continuous={continuous} closes={closeInfo} fee={fee}
+                positions={positions.map((p) => ({ id: p.security_id, name: byId.get(p.security_id)?.name ?? p.security_id,
+                  shares: Number(p.shares), mic: byId.get(p.security_id)?.mic ?? "" }))}
                 cash={Number(cash?.cash_usd ?? 0)} pendingBuys={pendingBuys} />
             </Card>
           ) : initial ? (
@@ -73,7 +107,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
             <Card>
               <div className="flex flex-col items-center px-2 py-8 text-center">
                 <span className="mb-3 grid size-11 place-items-center rounded-full bg-accent-soft"><CalendarClock aria-hidden className="size-5 text-accent" /></span>
-                <p className="text-[15px] font-semibold text-ink">{ended ? "The competition has finished" : "Trading is closed"}</p>
+                <p className="text-[15px] font-semibold text-ink">{ended ? "The competition has finished" : continuous ? "Trading opens after the initial deadline" : "Trading is closed"}</p>
                 <p className="mt-1.5 max-w-sm text-sm text-muted">
                   {ended ? <>The last valuation day was {day(ended)}. Your order history stays available below.</> : next
                     ? <>The next window, {next.label}, opens {until(next.opens_at, now)}: {beijing(next.opens_at, { weekday: true })}.</>
@@ -106,9 +140,11 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
                       <OrderStatus status={o.status} />
                     </div>
                     {ex ? (
-                      <p className="num mt-1 text-[13px] text-ink-2">{shares(ex.quantity)} sh at {price(ex.price_local, ex.currency)} = {usd(ex.gross_usd)} · close of {day(ex.fill_date)}</p>
+                      <p className="num mt-1 text-[13px] text-ink-2">{shares(ex.quantity)} sh at {price(ex.price_local, ex.currency)} = {usd(ex.gross_usd)} · close of {day(ex.fill_date)}{Number(ex.fee_usd) > 0 && ` · fee ${usd(ex.fee_usd)}`}</p>
                     ) : o.status === "REJECTED" ? (
                       <p className="mt-1 text-[13px] text-warn">{plainReason(o.reason)}</p>
+                    ) : o.status === "ACCEPTED" ? (
+                      <p className="mt-1 text-[13px] text-muted">{pendingText(o)}</p>
                     ) : null}
                     {canCancel(o) && (
                       <form action={cancelOrder} className="mt-1.5">
@@ -148,7 +184,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
                         ) : o.status === "REJECTED" ? (
                           <span className="text-warn">{plainReason(o.reason)}</span>
                         ) : o.status === "ACCEPTED" ? (
-                          <span className="text-muted">Fills at the next close</span>
+                          <span className="text-muted">{pendingText(o)}</span>
                         ) : <span className="text-muted">—</span>}
                       </td>
                       <td className={td + " text-right"}>

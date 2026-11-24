@@ -8,6 +8,9 @@ Fill-price rules (never a price the student chose, never an invented price):
   after the order's server timestamp.
 - WINDOW + DESIGNATED_DAY_CLOSE: close on the designated day (or the next trading day if the
   exchange was closed), which must still be after submission unless historical mode is on.
+- CONTINUOUS (trading any time): first official close of the security's exchange strictly after
+  the order's server timestamp. One minute before the close counts; one minute after goes to
+  the next session's close.
 If the price has not been published yet, the order waits. If it never arrives within the
 allowed delay, the order is rejected and an exception is raised for admins.
 
@@ -18,6 +21,13 @@ Batch rules (one participant, one window):
   before buys, then by submission time. Proceeds from a sale can only fund buys that fill at or
   after that sale. Cash can never be negative at any moment.
 - A buy is a USD amount, reduced to the available cash if necessary.
+
+Continuous rules (one participant, all their CONTINUOUS orders):
+- Orders run in order of their close (then sells before buys, then submission order). A buy can
+  use the proceeds of every sell that closed before it or at the same close.
+- If an earlier-closing order is still waiting for its price, every later order waits too, so the
+  result never depends on which data happened to arrive first.
+- If a buy finds less cash than ordered, it uses all the cash available at that moment.
 """
 from __future__ import annotations
 
@@ -132,6 +142,9 @@ def _resolve_fill(
     if order.kind == OrderKind.INITIAL:  # NEXT_CLOSE initial mode
         after, min_date = order.submitted_at, settings.launch_date
         limit_date = add_trading_days(settings.launch_date, settings.max_fill_delay_days)
+    elif order.kind == OrderKind.CONTINUOUS:
+        after, min_date = order.submitted_at, None
+        limit_date = add_trading_days(order.submitted_at.date(), settings.max_fill_delay_days)
     else:
         if window is None:
             raise ValueError(f"Window order {order.id} needs its window")
@@ -152,7 +165,10 @@ def _resolve_fill(
         return FillDecision("WAIT", reason="Execution close not published yet")
     if bar.date > limit_date:
         return FillDecision("REJECT", reason=f"NO_FILL_PRICE: first close {bar.date} after limit {limit_date}")
-    fx = market.fx_rate(sec.currency, bar.date)
+    if order.kind == OrderKind.CONTINUOUS:  # the rate already published at the close (deterministic)
+        fx = market.fx_known_at(sec.currency, ex.close_datetime(bar.date))
+    else:
+        fx = market.fx_rate(sec.currency, bar.date)
     if fx is None or trading_days_between(fx.date, bar.date) > settings.max_stale_days:
         return FillDecision("WAIT", reason=f"MISSING_FX: {sec.currency} on {bar.date}")
     return FillDecision("FILL", bar, fx, bar.date, ex.close_datetime(bar.date))
@@ -205,24 +221,66 @@ def execute_batch(
         )
     )
     for o in fills:
-        kind = EntryKind.BUY if o.side == OrderSide.BUY else EntryKind.SELL
-        if ledger.has(pid, kind, o.id):  # already executed in an earlier run: never twice
-            o.status = OrderStatus.EXECUTED
-            continue
-        d = decisions[o.id]
-        if o.side == OrderSide.BUY:
-            outcome = _execute_buy(ledger, o, d, market, settings)
-        else:
-            outcome = _execute_sell(ledger, o, d, market, settings)
-        if isinstance(outcome, str):
-            o.status, o.reason = OrderStatus.REJECTED, outcome
-            result.rejected.append(o)
-            continue
-        entries, execution = outcome
-        ledger.append_many(entries)  # atomic; raises on duplicates / negative balances
+        _apply_fill(ledger, o, decisions[o.id], market, settings, result)
+    return result
+
+
+def _apply_fill(ledger, o: Order, d: FillDecision, market, settings, result: BatchResult) -> None:
+    pid = o.participant_id
+    kind = EntryKind.BUY if o.side == OrderSide.BUY else EntryKind.SELL
+    if ledger.has(pid, kind, o.id):  # already executed in an earlier run: never twice
         o.status = OrderStatus.EXECUTED
-        o.reason = execution.note or None
-        result.executions.append(execution)
+        return
+    if o.side == OrderSide.BUY:
+        outcome = _execute_buy(ledger, o, d, market, settings)
+    else:
+        outcome = _execute_sell(ledger, o, d, market, settings)
+    if isinstance(outcome, str):
+        o.status, o.reason = OrderStatus.REJECTED, outcome
+        result.rejected.append(o)
+        return
+    entries, execution = outcome
+    ledger.append_many(entries)  # atomic; raises on duplicates / negative balances
+    o.status = OrderStatus.EXECUTED
+    o.reason = execution.note or None
+    result.executions.append(execution)
+
+
+def expected_close(o: Order, market: MarketData) -> datetime:
+    """When a CONTINUOUS order is due to fill: its market's first close after submission."""
+    return market.next_close(market.security(o.security_id).mic, o.submitted_at)
+
+
+def execute_continuous(
+    ledger: Ledger,
+    orders: list[Order],
+    market: MarketData,
+    settings: CompetitionSettings,
+    now: Optional[datetime] = None,
+) -> BatchResult:
+    """Execute one participant's CONTINUOUS orders in order of their closes (see module doc)."""
+    result = BatchResult()
+    live = [o for o in orders if o.status == OrderStatus.ACCEPTED]
+    if not live:
+        return result
+    if len({o.participant_id for o in live}) != 1:
+        raise ValueError("Continuous execution is per participant")
+    pid = live[0].participant_id
+    live.sort(key=lambda o: (expected_close(o, market), 0 if o.side == OrderSide.SELL else 1,
+                             o.submitted_at, o.seq, o.id))
+    for i, o in enumerate(live):
+        d = resolve_fill(o, market, settings, None, now)
+        if d.status == "WAIT":
+            result.waiting += live[i:]  # later closes wait for this one: deterministic order
+            if d.reason.startswith("MISSING_FX"):
+                result.exceptions.append(DataException("MISSING_FX", d.reason, o.security_id, None, pid))
+            break
+        if d.status == "REJECT":
+            o.status, o.reason = OrderStatus.REJECTED, d.reason
+            result.rejected.append(o)
+            result.exceptions.append(DataException("NO_FILL_PRICE", d.reason, o.security_id, None, pid))
+            continue
+        _apply_fill(ledger, o, d, market, settings, result)
     return result
 
 
@@ -256,10 +314,14 @@ def _execute_buy(ledger, o: Order, d: FillDecision, market, settings):
             notes.append(f"capped by max position weight {settings.max_position_weight}")
 
     quantum = FRACTIONAL_SHARE if settings.fractional_shares else WHOLE_SHARE
-    qty = floor_to(budget / (unit_usd * (1 + fee_rate)), quantum)
+    if settings.transaction_cost_cap_usd is None:
+        qty = floor_to(budget / (unit_usd * (1 + fee_rate)), quantum)
+    else:
+        # With a capped fee, the fee on the whole budget is an upper bound for any smaller trade.
+        qty = floor_to(max(budget - settings.fee_for(budget), ZERO) / unit_usd, quantum)
     while qty > 0:
         gross = cents_up(qty * unit_usd)
-        fee = cents_up(gross * fee_rate) if fee_rate else ZERO
+        fee = settings.fee_for(gross)
         if gross + fee <= budget:  # budget <= available cash, so cash can never go negative
             break
         qty -= quantum
@@ -267,7 +329,7 @@ def _execute_buy(ledger, o: Order, d: FillDecision, market, settings):
         return "INSUFFICIENT_CASH: amount too small to buy one unit at the fill price"
 
     gross = cents_up(qty * unit_usd)
-    fee = cents_up(gross * fee_rate) if fee_rate else ZERO
+    fee = settings.fee_for(gross)
     entries = [
         LedgerEntry(pid, EntryKind.BUY, o.id, d.effective_date, d.effective_at, o.security_id,
                     qty, -gross, price, fx, "; ".join(notes)),
@@ -293,7 +355,7 @@ def _execute_sell(ledger, o: Order, d: FillDecision, market, settings):
         return f"INSUFFICIENT_SHARES: tried to sell {qty}, holding {held}"
     price, fx = d.bar.close, d.fx.usd_per_unit
     gross = cents_down(qty * price * fx)
-    fee = min(cents_up(gross * settings.fee_rate), gross) if settings.fee_rate else ZERO
+    fee = min(settings.fee_for(gross), gross)
     entries = [
         LedgerEntry(pid, EntryKind.SELL, o.id, d.effective_date, d.effective_at, o.security_id,
                     -qty, gross, price, fx),

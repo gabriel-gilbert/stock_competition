@@ -9,7 +9,7 @@ How the raw data is cleaned (never invented):
 - Yahoo's "Close" is already adjusted for LATER splits. We store AS-TRADED closes, so every close
   is multiplied back by the splits that happened after it (splits are recorded separately and
   applied to holdings by the engine). Dividend amounts are un-adjusted the same way.
-- A bar is only accepted once its exchange's official close is at least 2 hours in the past
+- A bar is only accepted once its exchange's official close is at least 45 minutes in the past
   (during trading hours Yahoo returns a live, unfinished "close" for today).
 - London (GBp), Johannesburg (ZAc) and Tel Aviv (ILA) quote in minor units: converted to GBP/ZAR/ILS.
 - ETF capital-gains distributions are added to that day's dividend (both are cash paid to holders).
@@ -27,7 +27,9 @@ from ..models import ActionKind, CorporateAction, Exchange, PriceBar, Security, 
 
 SOURCE = "YAHOO"
 PRICE_QUANTUM = Decimal("0.0001")
-FINAL_AFTER = timedelta(hours=2)  # a close counts as final this long after the official close
+# A close counts as final this long after the official close. 45 minutes lets trades appear about an hour after
+# the close; a close Yahoo corrects later is fixed by the correction rules (<= 10% automatic, with recalculation).
+FINAL_AFTER = timedelta(minutes=45)
 
 # Yahoo exchange code -> ISO MIC used in our database
 YAHOO_EXCHANGE_TO_MIC = {

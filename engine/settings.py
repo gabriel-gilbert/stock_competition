@@ -26,6 +26,13 @@ class WindowPriceMode(str, Enum):
     DESIGNATED_DAY_CLOSE = "DESIGNATED_DAY_CLOSE"
 
 
+class TradingMode(str, Enum):
+    # Monthly trading windows: orders only while a window is open (the original brief).
+    WINDOWS = "WINDOWS"
+    # Trading any time during the competition; every order fills at its market's next close.
+    CONTINUOUS = "CONTINUOUS"
+
+
 FAIRNESS_WARNINGS = {
     InitialPriceMode.PREVIOUS_FRIDAY_CLOSE: (
         "Initial portfolios fill at the previous Friday close, which is already known when "
@@ -46,6 +53,8 @@ class CompetitionSettings:
     max_position_weight: Optional[Decimal] = None  # e.g. Decimal("0.3"); None = no cap
     fractional_shares: bool = False
     transaction_cost_bps: Decimal = Decimal("0")
+    transaction_cost_cap_usd: Optional[Decimal] = None  # e.g. Decimal("10"): fee never above this per trade
+    trading_mode: TradingMode = TradingMode.WINDOWS
     initial_price_mode: InitialPriceMode = InitialPriceMode.PREVIOUS_FRIDAY_CLOSE
     window_price_mode: WindowPriceMode = WindowPriceMode.NEXT_CLOSE
     allow_historical_prices: bool = False  # admin override to allow already-known closes
@@ -73,12 +82,25 @@ class CompetitionSettings:
             raise ValueError("max_position_weight must be in (0, 1]")
         if self.transaction_cost_bps < 0:
             raise ValueError("transaction_cost_bps must be >= 0")
+        if self.transaction_cost_cap_usd is not None and self.transaction_cost_cap_usd < 0:
+            raise ValueError("transaction_cost_cap_usd must be >= 0")
         if self.min_risk_observations < 2:
             raise ValueError("min_risk_observations must be >= 2")
 
     @property
     def fee_rate(self) -> Decimal:
         return self.transaction_cost_bps / Decimal("10000")
+
+    def fee_for(self, gross: Decimal) -> Decimal:
+        """Transaction cost of one trade: value x rate, rounded UP to the cent, never above the cap."""
+        from .money import ZERO, cents_up
+
+        if not self.fee_rate:
+            return ZERO
+        fee = cents_up(gross * self.fee_rate)
+        if self.transaction_cost_cap_usd is not None:
+            fee = min(fee, self.transaction_cost_cap_usd)
+        return fee
 
     def warnings(self) -> list[str]:
         out = []

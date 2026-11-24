@@ -76,20 +76,38 @@ test("practice window: buy is accepted, too-big buy is rejected with a reason, c
   await login(page, "alice@demo.local");
   await switchCompetition(page, /Practice/);
   await page.goto("/orders");
-  await expect(page.getByText(/Window practice is open/)).toBeVisible();
+  await expect(page.getByText("Trading is open", { exact: true })).toBeVisible();
 
   await page.selectOption("#security", await optionValue(page, "#security", "ARCX:SPY"));
   await page.fill("#amount", "10000");
+  // before submitting: when it fills and what it costs (0.05%, max $10)
+  await expect(page.getByTestId("fills-at")).toContainText(/Fills at the NYSE Arca \(ETFs\) close, \w{3} \d+ \w{3} \d{4}, \d\d:\d\d Beijing/);
+  await expect(page.getByText(/Fee about \$5\.00/)).toBeVisible();
   await page.click("button:has-text('Place buy order')");
   await expect(page.getByTestId("form-result")).toContainText("Order accepted");
   const row = page.locator("tbody tr", { hasText: "Buy ARCX:SPY" }).filter({ hasText: "$10,000.00" }).first();
   await expect(row.getByText("Waiting for close")).toBeVisible();
+  await expect(row.getByText(/Fills at the NYSE Arca \(ETFs\) close/)).toBeVisible();
 
   await page.selectOption("#security", await optionValue(page, "#security", "XNAS:AAPL"));
   await page.fill("#amount", "99999999");
   await page.click("button:has-text('Place buy order')");
   await expect(page.getByTestId("form-result")).toContainText(/Order rejected\. You have \$[\d,]+\.\d\d available, but your buys in this window would total \$100,009,999\.00\./);
 
+  await row.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByText("Order cancelled.")).toBeVisible();
+});
+
+test("selling a fraction of a share is accepted", async ({ page }) => {
+  await login(page, "alice@demo.local");
+  await switchCompetition(page, /Practice/);
+  await page.goto("/orders");
+  await page.getByRole("radio", { name: "Sell" }).click();
+  await page.fill("#quantity", "0.25");
+  await expect(page.getByTestId("fills-at")).toBeVisible();
+  await page.click("button:has-text('Place sell order')");
+  await expect(page.getByTestId("form-result")).toContainText("Order accepted");
+  const row = page.locator("tbody tr").filter({ hasText: "0.25 shares" }).first();
   await row.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByText("Order cancelled.")).toBeVisible();
 });

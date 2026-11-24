@@ -171,11 +171,11 @@ export const getLeaderboard = cache(async (competitionId: string) => {
   return { asOf: last.as_of, rows: data ?? [], previous: previous ?? [] };
 });
 
-export type OrderWithFill = Order & { executions: Execution | null; securities: Pick<Security, "name" | "currency" | "symbol"> | null };
+export type OrderWithFill = Order & { executions: Execution | null; securities: Pick<Security, "name" | "currency" | "symbol" | "mic"> | null };
 
 export const getOrders = cache(async (participantId: string): Promise<OrderWithFill[]> => {
   const sb = await supabaseServer();
-  const { data } = await sb.from("orders").select("*, executions(*), securities(name, currency, symbol)")
+  const { data } = await sb.from("orders").select("*, executions(*), securities(name, currency, symbol, mic)")
     .eq("participant_id", participantId).order("submitted_at", { ascending: false }).limit(500);
   return (data ?? []) as unknown as OrderWithFill[];
 });
@@ -288,4 +288,26 @@ export const getPublicCompetitions = cache(async () => {
   const sb = await supabaseServer();
   const { data } = await sb.from("competitions").select("id, slug, name, dataset").order("created_at");
   return data ?? [];
+});
+
+// ---- trading calendar (continuous trading) ---------------------------------------------------
+
+export type NextClose = { mic: string; name: string; tz: string; close_time: string; next_close: string };
+
+/** Every exchange's next official close from now (holidays and early closes included). */
+export const getNextCloses = cache(async () => {
+  const sb = await supabaseServer();
+  const { data } = await sb.rpc("next_closes");
+  return new Map(((data ?? []) as NextClose[]).map((r) => [r.mic, r]));
+});
+
+/** When each still-open order fills: its market's first close after the order was submitted. */
+export const getExpectedFills = cache(async (orders: { id: string; status: string; submitted_at: string; mic: string }[]) => {
+  const sb = await supabaseServer();
+  const open = orders.filter((o) => o.status === "ACCEPTED");
+  const rows = await Promise.all(open.map(async (o) => {
+    const { data } = await sb.rpc("next_close", { p_mic: o.mic, p_at: o.submitted_at });
+    return [o.id, (data as string | null) ?? null] as const;
+  }));
+  return new Map(rows);
 });

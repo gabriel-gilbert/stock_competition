@@ -1,4 +1,4 @@
-import { getCurrent, getSettings, getWindows } from "@/lib/data";
+import { getCurrent, getNextCloses, getSettings, getWindows } from "@/lib/data";
 import { beijing, day, until, utc } from "@/lib/format";
 import { windowState } from "@/lib/windows";
 import { Badge, Card, Empty, PageHeader } from "@/components/ui";
@@ -8,7 +8,8 @@ export const metadata = { title: "Schedule" };
 export default async function Schedule() {
   const comp = (await getCurrent())!;
   const now = new Date();
-  const [settings, windows] = await Promise.all([getSettings(comp.id), getWindows(comp.id)]);
+  const [settings, windows, closes] = await Promise.all([getSettings(comp.id), getWindows(comp.id), getNextCloses()]);
+  const continuous = settings?.trading_mode === "CONTINUOUS";
   const deadlinePassed = settings?.initial_deadline ? now >= new Date(settings.initial_deadline) : false;
 
   return (
@@ -27,7 +28,25 @@ export default async function Schedule() {
         </div>
       )}
 
-      <Card title="Monthly trading windows">
+      {continuous && (
+        <Card title="When orders fill" className="mb-4">
+          <p className="-mt-1 mb-3 text-sm text-muted">
+            Trading is open at any time. Each order fills at the next official close of its security&apos;s market, and the
+            trade appears about an hour later. Holidays and early closes are taken into account.
+          </p>
+          <ul className="-mx-5 divide-y divide-line/70">
+            {[...closes.values()].map((c) => (
+              <li key={c.mic} className="grid gap-1 px-5 py-3 sm:grid-cols-[1fr_180px_240px] sm:items-center">
+                <p className="font-semibold text-ink">{c.name}</p>
+                <p className="num text-[13px] text-muted">Closes {c.close_time.slice(0, 5)} local ({c.tz.split("/").pop()?.replace("_", " ")})</p>
+                <p className="num text-sm text-ink-2 sm:text-right">Next: {beijing(c.next_close, { weekday: true })}</p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {!continuous && <Card title="Monthly trading windows">
         {windows.length === 0 ? (
           <Empty title="No windows scheduled yet">The organizers add each window before it opens. Windows can only be created for the future.</Empty>
         ) : (
@@ -54,7 +73,7 @@ export default async function Schedule() {
         <p className="mt-4 text-[13px] text-muted">
           Orders placed during a window fill at the first official close of each security&apos;s exchange after submission.
         </p>
-      </Card>
+      </Card>}
     </>
   );
 }

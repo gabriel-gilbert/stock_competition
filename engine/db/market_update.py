@@ -70,10 +70,14 @@ def add_exception(conn, report: Report, kind: str, message: str, security_id=Non
 
 
 def active_securities(conn, only: Optional[list[str]] = None) -> list[Security]:
-    """Real securities that students may buy or still hold."""
+    """Real securities whose full price history is needed: someone holds them or has an open order.
+    (The catalog can hold thousands of securities; their recent price comes from the daily catalog
+    snapshot instead. A newly ordered security is backfilled from default_since() on the next run.)"""
     rows = conn.execute(
-        "select distinct s.* from public.securities s left join public.positions p on p.security_id = s.id "
-        "where s.feed = 'YAHOO' and (s.eligible or p.shares is not null) order by s.id").fetchall()
+        "select s.* from public.securities s where s.feed = 'YAHOO' and ("
+        " exists (select 1 from public.positions p where p.security_id = s.id and p.shares > 0)"
+        " or exists (select 1 from public.orders o where o.security_id = s.id and o.status = 'ACCEPTED'))"
+        " order by s.id").fetchall()
     secs = [Security(r["id"], r["symbol"], r["mic"], r["currency"], r["name"], SecurityKind(r["kind"]), r["eligible"])
             for r in rows]
     return [s for s in secs if only is None or s.id in only or s.symbol in only]

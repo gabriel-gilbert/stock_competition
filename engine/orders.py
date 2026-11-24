@@ -16,7 +16,7 @@ from .ledger import PortfolioState
 from .marketdata import MarketData
 from .models import Order, OrderKind, OrderSide, OrderStatus, TradingWindow
 from .money import CENT, ZERO
-from .settings import CompetitionSettings
+from .settings import CompetitionSettings, TradingMode
 
 
 @dataclass(frozen=True)
@@ -58,6 +58,11 @@ def validate_order(
             errors.append("DEADLINE_PASSED: initial portfolio deadline has passed")
         if req.side != OrderSide.BUY:
             errors.append("INVALID_SIDE: initial portfolio orders are buys")
+    elif kind == OrderKind.CONTINUOUS:
+        if settings.trading_mode != TradingMode.CONTINUOUS:
+            errors.append("WINDOW_CLOSED: trading is only allowed during a trading window")
+        elif now < settings.initial_deadline:
+            errors.append("TRADING_NOT_STARTED: trading opens after the initial portfolio deadline")
     else:
         w = find_open_window(windows, now)
         if w is None or now < settings.initial_deadline:
@@ -72,7 +77,8 @@ def validate_order(
     if sec is None:
         errors.append("UNKNOWN_SECURITY")
         return window_id, errors
-    if not sec.eligible or sec.kind not in settings.allowed_kinds:
+    # Blocked or no-longer-allowed securities can't be BOUGHT; holders can always sell them.
+    if req.side == OrderSide.BUY and (not sec.eligible or sec.kind not in settings.allowed_kinds):
         errors.append("INELIGIBLE_SECURITY")
 
     relevant = [o for o in pending if o.status == OrderStatus.ACCEPTED and o.kind == kind]
@@ -89,6 +95,10 @@ def validate_order(
             errors.append("INVALID_AMOUNT: at most 2 decimals")
         else:
             pending_buys = sum((o.amount_usd for o in relevant if o.side == OrderSide.BUY), ZERO)
+            if kind == OrderKind.CONTINUOUS:
+                # Initial-portfolio buys still waiting for their price also reserve cash.
+                pending_buys += sum((o.amount_usd for o in pending if o.status == OrderStatus.ACCEPTED
+                                     and o.kind == OrderKind.INITIAL and o.side == OrderSide.BUY), ZERO)
             if kind == OrderKind.INITIAL:
                 budget = settings.starting_capital
                 if settings.max_position_weight is not None:
@@ -96,6 +106,12 @@ def validate_order(
                                 if o.side == OrderSide.BUY and o.security_id == req.security_id), ZERO)
                     if same + amt > settings.max_position_weight * settings.starting_capital:
                         errors.append("POSITION_LIMIT: exceeds maximum position weight")
+            elif kind == OrderKind.CONTINUOUS:
+                # Pending sells count only if their market closes before or at this buy's close.
+                fills_at = market.next_close(sec.mic, now)
+                funding = [o for o in relevant if o.side == OrderSide.SELL
+                           and market.next_close(market.security(o.security_id).mic, o.submitted_at) <= fills_at]
+                budget = state.cash_usd + _estimated_sell_proceeds(funding, state, market, now)
             else:
                 budget = state.cash_usd + _estimated_sell_proceeds(relevant, state, market, now)
             if pending_buys + amt > budget:

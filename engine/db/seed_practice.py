@@ -1,12 +1,13 @@
-"""Add a LOCAL "practice" competition on REAL market data, with a trading window open right now.
+"""Add a LOCAL "practice" competition on REAL market data, open for trading right now.
 
   python -m engine.db.seed_demo        # first (creates the login accounts)
   python -m engine.db.seed_practice    # needs internet: downloads real prices from Yahoo/ECB/Treasury
 
 Why: the demo competition is finished history (Jan-Apr 2026), so nobody can place an order in it.
-Here the demo students already hold real stocks bought at the close before a recent Monday launch,
-and a window is open for 7 days, so you can click "Buy" on the website, then run
-`python -m engine.db.daily` after the next market close and watch the order execute.
+Here the demo students already hold real stocks bought at the close before a recent Monday launch.
+It uses the default rules of a new competition: trading any time, every order at its market's
+next close, fractional shares, 0.05% fee capped at USD 10. Click "Buy" on the website, then run
+`python -m engine.db.intraday` about an hour after that market's close and watch the order execute.
 Everything goes through the same secure database functions the website uses.
 It refuses to run against anything but a local database.
 """
@@ -60,19 +61,14 @@ def seed(conn: psycopg.Connection, now: datetime | None = None) -> str:
         "select id, symbol from public.securities where feed = 'YAHOO' and symbol = any(%s)", [SYMBOLS])}
     today = now.astimezone(SHANGHAI).date()
     launch = today - timedelta(days=today.weekday() + 21)        # the Monday three weeks ago
-    print(f"Downloading real prices since {launch - timedelta(days=14)} (needs internet)...")
-    report = run_update(conn, default_providers(), now=now, since=launch - timedelta(days=14))
-    print(" ", report.summary())
 
-    # 2. the competition: launched three weeks ago, a window open now for 7 days
+    # 2. the competition: launched three weeks ago, default rules (continuous trading)
     deadline = datetime.combine(launch, datetime.min.time(), SHANGHAI).replace(hour=7)
     with conn.transaction():
         cid = str(conn.execute("insert into public.competitions (slug, name, dataset) values (%s,%s,'REAL') returning id",
                                [SLUG, NAME]).fetchone()["id"])
         conn.execute("insert into public.competition_settings (competition_id, version, launch_date, initial_deadline) "
                      "values (%s, 1, %s, %s)", [cid, launch, deadline])
-        conn.execute("insert into public.trading_windows (competition_id, label, opens_at, closes_at) values (%s,%s,%s,%s)",
-                     [cid, "practice", now - timedelta(hours=1), now + timedelta(days=7)])
         for h in ("admin1", "admin2"):
             conn.execute("insert into public.competition_admins (competition_id, user_id) values (%s,%s)", [cid, users[h]])
 
@@ -105,7 +101,11 @@ def seed(conn: psycopg.Connection, now: datetime | None = None) -> str:
         with acting_as(conn, users[h]):
             conn.execute("select * from private.submit_initial_portfolio_at(%s, %s::jsonb, %s)", [cid, payload, submitted])
 
-    # 6. value every trading day since launch, like the morning job does
+    # 6. real prices for everything held or ordered (only those are downloaded), then value every
+    #    trading day since launch, like the morning job does
+    print(f"Downloading real prices since {launch - timedelta(days=14)} (needs internet)...")
+    report = run_update(conn, default_providers(), now=now, since=launch - timedelta(days=14))
+    print(" ", report.summary())
     last = previous_trading_day(now)
     d = launch - timedelta(days=3)                                 # the Friday before launch (fills)
     while d <= last:
@@ -121,7 +121,7 @@ def main() -> int:
         return 1
     with connect() as conn:
         seed(conn)
-    print(f"Practice competition ready. Invite code {INVITE_CODE}. A trading window is open for 7 days.")
+    print(f"Practice competition ready. Invite code {INVITE_CODE}. Trading is open: orders fill at the next close.")
     print("Log in as alice@demo.local and switch to it with the competition picker at the top.")
     return 0
 

@@ -1,0 +1,55 @@
+name: Execute orders after each market close
+# Trading any time: every order fills at its market's next official close. These runs come about an
+# hour after each group of markets closes, so trades appear within ~1 hour (GitHub may start a
+# scheduled run 5-30 minutes late; a late or repeated run is harmless: the job is idempotent).
+# Times are UTC, Monday-Friday. Two times for Europe and the US cover summer and winter time.
+#   07:35  Tokyo, Seoul, Taipei, Sydney     08:05  Shanghai, Shenzhen     09:05  Hong Kong
+#   16:35 / 17:35  Europe (summer/winter)   21:05 / 22:05  New York (summer/winter)
+# The 08:30 Beijing morning run (daily.yml) stays the final run of each day.
+# NOTE: GitHub only runs scheduled workflows from the default branch (main).
+on:
+  schedule:
+    - cron: "35 7 * * 1-5"
+    - cron: "5 8 * * 1-5"
+    - cron: "5 9 * * 1-5"
+    - cron: "35 16 * * 1-5"
+    - cron: "35 17 * * 1-5"
+    - cron: "5 21 * * 1-5"
+    - cron: "5 22 * * 1-5"
+  workflow_dispatch:
+
+concurrency:
+  group: daily-job
+  cancel-in-progress: false
+
+jobs:
+  intraday:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Anything closed recently? (standard library only, no install needed)
+        id: due
+        run: |
+          python -c "
+          from datetime import datetime, timezone
+          from engine.db.intraday import due_exchanges
+          due = due_exchanges(datetime.now(timezone.utc))
+          print('due=' + ('yes' if due else 'no'))
+          " >> "$GITHUB_OUTPUT"
+      - if: steps.due.outputs.due == 'yes'
+        run: pip install -r requirements.txt
+      - name: Download the new closes, execute due orders, update values
+        if: steps.due.outputs.due == 'yes'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "DATABASE_URL secret is not set yet (the online database comes in milestone 5). Nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python -m engine.db.intraday
