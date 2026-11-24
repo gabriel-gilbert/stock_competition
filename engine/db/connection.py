@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from urllib.parse import urlparse
 
 import psycopg
 from psycopg.rows import dict_row
@@ -40,8 +39,20 @@ def database_url() -> str:
     return setting("DATABASE_URL", LOCAL_DATABASE_URL)
 
 
+def db_host(url: str) -> str:
+    """The database host, read the way the database driver reads the address (libpq), so a password with
+    special characters can't confuse it. Errors never repeat the address: it contains the password."""
+    from psycopg.conninfo import conninfo_to_dict
+
+    try:
+        return str(conninfo_to_dict(url).get("host") or "")
+    except Exception:
+        raise SystemExit("DATABASE_URL can't be read. If the password has special characters (@ / # ? : !), "
+                         "use a password with only letters and digits.") from None
+
+
 def is_local(url: str) -> bool:
-    return urlparse(url).hostname in ("127.0.0.1", "localhost")
+    return db_host(url) in ("127.0.0.1", "localhost")
 
 
 def connect(url: str | None = None) -> psycopg.Connection:
