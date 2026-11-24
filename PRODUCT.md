@@ -7,8 +7,8 @@
 web
 
 ## Users
-- **Students** (about 20–50) in the Fudan University EMF program. Each manages a virtual USD 1,000,000 portfolio of real global stocks and ETFs. Jobs: submit an initial portfolio, place orders during one monthly trading window, follow their NAV, risk and rank, and compare with classmates. They use the site equally on phone (quick checks of rank and value) and laptop (research and placing orders).
-- **Organizers** (two students) administer the competition: approve participants, issue invite codes, set rules and trading windows, curate eligible securities, resolve data problems, request recalculations. They need to see that everything is fair and auditable.
+- **Students** (about 20–50) in the Fudan University EMF program. Each manages a virtual USD 1,000,000 portfolio of real global stocks and ETFs. Jobs: submit an initial portfolio, search the catalog and place orders at any time (each fills at its market's next close), follow their NAV, risk and rank, and compare with classmates. They use the site equally on phone (quick checks of rank and value) and laptop (research and placing orders).
+- **Organizers** (two students) administer the competition: approve participants, issue invite codes, set rules, approve security requests and block securities if needed, resolve data problems, request recalculations. They need to see that everything is fair and auditable.
 
 ## Product Purpose
 The Fudan EMF Global Investment Challenge (working title) is a free, automated virtual trading competition at real closing prices. Success: students trust the numbers, understand why their orders filled as they did, and engage with three leaderboards. Organizers run the whole competition with minimal manual work.
@@ -17,9 +17,10 @@ The Fudan EMF Global Investment Challenge (working title) is a free, automated v
 A closed class competition whose fairness rules are enforced by the database, not by the website: no price or time field on orders, fills at the first close after submission, sells before buys, append-only ledger, locked rules after launch. Every number (NAV, volatility, Sharpe, risk-adjusted score) is calculated by one auditable engine with exact decimals and documented conventions (`docs/CONVENTIONS.md`).
 
 ## Operating Context
-- One trading window per month, plus the initial portfolio before launch. Between windows, students only watch.
+- An initial portfolio before launch (filled at the previous Friday close), then trading at any time. Monthly windows remain a setting (the demo uses them).
 - A daily job (08:30 Beijing, Tue–Sat) downloads prices, FX and rates, then values every portfolio. Data shown is end-of-day, never live.
-- Orders are submitted during a window and executed later, at the next close. Students must see pending vs executed vs rejected, with the reason.
+- Orders are executed later, at their market's next close, and appear about an hour after it. Students must see when an order will fill, pending vs executed vs rejected, the fee and the reason for a rejection.
+- The catalog holds ~31,000 securities (stocks >= USD 1B, all ETFs): choosing one is a search, never a long list.
 - Free data sources can have gaps. Some days are flagged, and orders may wait.
 - Join = invite code + organizer approval. The leaderboard requires login.
 
@@ -45,7 +46,7 @@ A closed class competition whose fairness rules are enforced by the database, no
 
 ## Product Principles
 1. **Trust through transparency:** every number can be traced to its source (price, FX rate, date, rule).
-2. **Fairness is visible:** show the rules, the window times and why an order was rejected, plainly.
+2. **Fairness is visible:** show the rules, when each order fills and why an order was rejected, plainly.
 3. **End-of-day calm:** this is a monthly-decision game, not a live trading terminal; avoid urgency theatre.
 4. **Privacy by default:** classmates' strategies stay private unless the organizers change the setting.
 5. **Low organizer effort:** admin screens surface what needs action (approvals, data exceptions) first.

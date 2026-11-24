@@ -6,14 +6,14 @@ This explains, in plain language, why students can't cheat. All rules are enforc
 | Who | Can see | Can change |
 |---|---|---|
 | Not logged in | Competition name, rules, settings, trading windows, allowed securities | Nothing |
-| Student | Their own orders, trades, ledger, holdings and daily values. Classmates' **performance only** (value, return, volatility, Sharpe, rank, number of holdings), **not their holdings** | Nothing directly. Only these functions: join with an invite code, submit an order, submit the initial portfolio, cancel their own order |
-| Organizer (admin) | Everything in their competition, including the audit log and data problems | Nothing directly. Only admin functions (approve students, invite codes, settings, windows, eligibility, resolve problems, request a recalculation). **Each one is written to the audit log** |
+| Student | Their own orders, trades, ledger, holdings and daily values. Classmates' **performance only** (value, return, volatility, Sharpe, rank, number of holdings), **not their holdings** | Nothing directly. Only these functions: join with an invite code, submit an order, submit the initial portfolio, cancel their own order, request a security |
+| Organizer (admin) | Everything in their competition, including the audit log and data problems | Nothing directly. Only admin functions (approve students, invite codes, settings, windows, eligibility, approve or reject security requests, resolve problems, request a recalculation). **Each one is written to the audit log** |
 | Daily job | Everything | Prices, FX, trades, ledger, daily values, statistics. **Still bound by the safety rules below** |
 
 ## How orders are protected
 - A student's order contains only **what** (security), **buy or sell**, and **how much**. There is no price field and no time field: the function has no way to accept them, and a test checks this.
 - The time of an order is the **database server's clock**, not the student's computer.
-- Checks at submission: trading window open (or initial deadline not passed), security allowed, no short selling, no selling more than you hold, enough cash including pending orders, at most 10 holdings. These are the same checks as the Python engine; a parity test with 30 scenarios keeps them identical.
+- Checks at submission: trading open (any time after the initial deadline, or a window open in windows mode), security allowed for **buys** (a blocked security can always be **sold**), no short selling, no selling more than you hold, enough cash including pending orders, at most 10 holdings. These are the same checks as the Python engine; a parity test with 30 scenarios keeps them identical.
 - **Simultaneous clicks:** each submission locks that student's record, so two orders sent at the same instant are checked one after the other and cannot both spend the same cash. Tested.
 - **Double clicks:** the website sends a unique "idempotency key" with each order; repeating it returns the original order instead of creating a second one.
 - Rejected orders are kept, with the reason, so students see why and admins can audit attempts.
@@ -39,6 +39,11 @@ This explains, in plain language, why students can't cheat. All rules are enforc
 - **Real web API attack:** log in as Alice through Supabase and try to write prices, orders, the ledger and settings over HTTP. All are refused.
 - Deliberate-bug checks: weakening a policy, a trigger, the row lock or a permission each makes a test fail.
 - **Organizer approval through the real web API** (regression test, 2026-11-22): the "never negative" ledger check is checked at COMMIT, after the secure function has returned, so it must run with the owner's rights (`security definer`). Before the fix, it ran with the website user's rights and refused every approval.
+
+## Security requests
+- A student can request a security that isn't in the catalog (at most 5 waiting at a time). They see only their own requests.
+- Only organizers can approve or reject; each decision is in the audit log.
+- Approval doesn't add anything by itself: the morning job checks the symbol with the same rules as an organizer adding it by hand, and refuses unsupported exchanges and instruments.
 
 ## The website (`web/`)
 - It uses only the public anon key plus the user's own login cookie. The service key never reaches it.

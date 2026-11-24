@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { login, results, switchCompetition } from "./helpers";
 
-// The practice competition reads the real catalog (run `python -m engine.db.catalog refresh` once).
+// Uses the practice competition. Works with only its securities, or with the full catalog
+// (`python -m engine.db.catalog refresh`).
 
 test("search ranks the company first, and Buy opens the order form with it chosen", async ({ page }) => {
   await login(page, "alice@demo.local");

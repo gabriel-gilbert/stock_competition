@@ -4,7 +4,7 @@ This document describes how the engine (`engine/`) calculates everything. Organi
 
 ## Money and rounding
 - All amounts use exact decimal arithmetic (Python `Decimal`), never floating point.
-- Cash is held **only in USD**. Every trade converts at the execution day's FX rate.
+- Cash is held **only in USD**. A trade converts at the execution day's FX rate (monthly windows), or at the latest ECB rate already published at the trade's close (trading any time, see below).
 - Rounding never gives a participant extra money:
   - Purchase costs and fees are rounded **up** to the cent.
   - Sale proceeds are rounded **down** to the cent.
@@ -22,7 +22,22 @@ This document describes how the engine (`engine/`) calculates everything. Organi
   - Alternative setting `NEXT_CLOSE`: fill at the first close on or after launch Monday.
 - If a security has no close within 5 trading days before the reference Friday, the order is **rejected**. No price is ever invented.
 
-## Monthly trading windows
+## Trading any time (default for new competitions, `trading_mode = CONTINUOUS`)
+- Students can trade **at any moment** from the initial-portfolio deadline until the end of the competition.
+- A **buy** is a USD amount (fractional shares). A **sell** is a number of shares (fractions allowed) or "sell all". Students never enter a price.
+- **Execution price:** the first official close of the security's exchange **strictly after** the order was submitted. One minute before the close counts; at or after the bell, the order fills at the next trading day's close. Weekends, holidays and early closes are respected.
+- The trade appears about **one hour after that close** (a run after each group of markets closes; see `docs/MARKET_DATA.md`).
+- **Fee:** 0.05% of the trade value, rounded up to the cent, **at most USD 10** per trade (settings `transaction_cost_bps = 5`, `transaction_cost_cap_usd = 10`).
+- **FX:** the latest ECB rate **already published at the close**. The ECB publishes around 16:00 Frankfurt time, so a Seoul or Tokyo close (morning in Europe) uses the previous business day's rate, while Europe and New York use the same day's. This gives the same result whether the trade is processed an hour later or the next morning.
+- **Cash rule:** a buy may count on money from a pending sell whose market closes **before or at the same close** as the buy. Otherwise only current cash counts.
+  - Example: sell Apple and buy NVIDIA at the same New York close: allowed; the sell goes first.
+  - Example: on Monday at 10:00 Beijing, Alice sells Apple and buys Samsung. Seoul closes Monday 14:30 Beijing, New York only on Tuesday 05:00 Beijing: Seoul closes **first**, so the Apple money can't pay for Samsung (only her current cash counts). The other way round (sell Samsung, buy Apple) works. The order page shows each market's next close.
+- **Execution order:** per participant, by close time, then sells before buys, then submission order. If an earlier close is still missing its price, later orders wait, so the result never depends on download order.
+- If a buy finds less cash than ordered at its close, it executes with **all the cash available** at that moment.
+- An order can be cancelled until its market closes.
+- Blocked securities can't be **bought**, but holders can always **sell** them.
+
+## Monthly trading windows (`trading_mode = WINDOWS`, the demo)
 - Orders are accepted only while a window is open. The server's clock decides, not the student's browser.
 - A **buy** is a USD amount. A **sell** is a share quantity or "sell all". Students can never enter a price.
 - **Execution price (default `NEXT_CLOSE`):** the first official close of the security's exchange that happens *after* the order was submitted. A close that was already known when the order was placed can never be used.

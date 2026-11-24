@@ -15,8 +15,14 @@ Every stored value records its **source** and **download time**.
 
 ## Daily schedule (GitHub Actions, `.github/workflows/daily.yml`)
 Runs at **08:30 Beijing time, Tuesday to Saturday**, after the last market (New York) has closed:
-1. **Download** (`engine/db/market_update.py`): the last 10 days for every tradable or held security, plus FX and the risk-free rate. Re-checking 10 days catches late corrections.
-2. **Valuation** (`engine/db/jobs.py`): execute orders, apply dividends and splits, calculate every portfolio's value, statistics and leaderboards.
+1. **Catalog** (`engine/db/catalog.py`): add the securities organizers approved, then refresh the catalog (see below). A failure here never stops the next steps.
+2. **Download** (`engine/db/market_update.py`): the last 10 days for every security someone **holds or has an open order in**, plus FX and the risk-free rate. Re-checking 10 days catches late corrections. A security ordered for the first time is backfilled automatically.
+3. **Valuation** (`engine/db/jobs.py`): execute orders, apply dividends and splits, calculate every portfolio's value, statistics and leaderboards. This is the final run of each day.
+
+## After each market close (`.github/workflows/intraday.yml`)
+With trading open all the time, orders fill at their market's next close and appear about an hour later. Runs (UTC, Monday–Friday): **07:35** Tokyo, Seoul, Taipei, Sydney · **08:05** Shanghai, Shenzhen · **09:05** Hong Kong · **16:35 / 17:35** Europe (summer/winter) · **21:05 / 22:05** New York (summer/winter).
+- A first step (no installation, a few seconds) checks which exchanges closed 45 minutes to 4 hours ago and stops if none did.
+- Otherwise `python -m engine.db.intraday` downloads those exchanges' new closes and runs the valuation job. It's safe to repeat; GitHub sometimes starts scheduled runs 5–30 minutes late.
 
 If it fails, it retries once 10 minutes later. Both steps are safe to repeat. GitHub emails the repository owner when a run fails.
 
@@ -45,7 +51,17 @@ If it fails, it retries once 10 minutes later. Both steps are safe to repeat. Gi
 - Each security has a **feed**: `YAHOO` (downloaded), `SYNTHETIC` (demo) or `TEST`. Only `YAHOO` securities are downloaded, even when a fake ticker like "AAA" happens to exist on Yahoo.
 - Each competition has a **data set** (`REAL`, `SYNTHETIC`, `TEST`), and exchange rates and risk-free rates are stored per data set. The daily schedule only runs `REAL` competitions.
 
-## Organizers: adding securities
+## The securities catalog (`engine/db/catalog.py`)
+Every **stock with a market cap of at least USD 1 billion** and **every ETF** on the supported exchanges: about 31,000 securities (about 9,700 stocks and 21,600 ETFs in the first real run, 24 Nov 2026).
+- Source: Yahoo's screener (`yfinance.screen`), 250 securities per request, about **160 requests and under 3 minutes** for the whole catalog.
+- The USD 1B test uses the stored ECB rates (Yahoo's own filter is in local currency and only a loose pre-filter). London prices quoted in pence are stored in pounds.
+- Leveraged and inverse ETFs (Yahoo category, or clear name markers like "3x", "Inverse", "Bear") are stored as `LEVERAGED_ETF`, so organizers can switch them off in Settings. Words like "Short" or "Ultra" alone are ignored: they also describe ordinary short-term bond funds.
+- The refresh **only adds**. A security that falls below USD 1B stays tradable, and an organizer's block is never undone.
+- Each security has a **snapshot** (last price, its time, market cap) for the website only. Fills always use the official close.
+- **Full price history** is downloaded only for securities someone holds or has ordered. That's enough: an order only needs closes after it was submitted, and history can always be fetched later.
+- **Requests:** a student asks for a missing symbol on the Securities page, an organizer approves it in the Organizer → Requests tab, and the next morning's job checks it (supported exchange, stocks and ETFs only) and adds it, or marks it "could not be added" with the reason.
+
+## Organizers: adding securities by hand (rarely needed now)
 GitHub → **Actions** → **Add tradable securities** → **Run workflow**, then type Yahoo symbols, e.g. `AAPL 005930.KS 2330.TW MC.PA SPY SSO:LEVERAGED_ETF`.
 - Add `:LEVERAGED_ETF` yourself; Yahoo can't tell these apart from normal ETFs.
 - Refused automatically: crypto (`BTC-USD`), futures (`ES=F`), options, indices, and exchanges we don't support.
@@ -58,5 +74,7 @@ Supported exchanges: NYSE, Nasdaq, NYSE Arca, Cboe BZX, Korea (KOSPI/KOSDAQ), Ta
 ## Known limitations
 - Yahoo is unofficial: it can change, rate-limit or block without notice. The weekly CI job `live-market-data` tests it from GitHub's servers.
 - Yahoo's London dividends are sometimes inconsistent with its own adjusted prices (`ADJ_MISMATCH` on VOD.L in testing). Treat these as "please check", not automatically wrong.
-- The ECB fixes rates at about 16:00 CET. Asian closes happen earlier the same day, so their USD values use a rate from a few hours later. It's the same for everyone and can't be exploited, but it isn't an exact close-time rate.
+- The ECB fixes rates at about 16:00 CET. With trading any time, an Asian trade converts at the previous business day's ECB rate (the latest published at its close). Daily portfolio values use the same day's rate. It's the same for everyone and can't be exploited, but it isn't an exact close-time rate.
+- With closes accepted 45 minutes after the bell, Yahoo occasionally corrects a close later. Corrections of up to 10% are applied automatically with recalculation, and the old value is kept.
+- Yahoo's screener is unofficial too. If it fails, yesterday's catalog stays, the failure shows in Job runs, and valuation still runs.
 - Dividends are gross (no withholding tax). Dividends paid in a different currency than the listing are assumed to be in the listing currency, because Yahoo doesn't say.

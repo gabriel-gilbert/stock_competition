@@ -2,6 +2,19 @@
 
 Newest entries first.
 
+## 2026-11-24 · branch: feature/trading-and-catalog
+- **Trading any time** replaces the monthly windows for new competitions (the demo keeps windows). Every order fills at the first official close of its market strictly after submission, with no cut-off, and appears about an hour later. Buys are a USD amount, sells a number of shares (fractional) or "sell all". Fee 0.05%, rounded up, capped at USD 10.
+  - Cash rule: a buy may use pending sells whose market closes before or at the same close; sells go first at the same close; a short buy uses all available cash.
+  - New exchange-rate rule: continuous trades use the latest ECB rate already published at the close, so results don't depend on when the job runs. Checked on a real Samsung trade (Friday's KRW rate for a Monday Seoul close).
+  - Engine, SQL and parity test (14 new scenarios), new `next_close` calendar functions, an `intraday` job and GitHub schedule about an hour after each market group closes. Closes now count 45 minutes after the bell.
+  - Bug fixed on the way: blocked securities could not be SOLD. Eligibility now only stops buys.
+- **Securities catalog**: every stock with a market cap of at least USD 1B and every ETF on the 17 supported exchanges, from Yahoo's screener. First real run: 31,298 securities (about 9,700 stocks, 21,600 ETFs, ~1,970 marked leveraged/inverse), 160 requests, 2 min 40 s. Refreshed every morning; it only ever adds, and never undoes an organizer's block.
+  - Full price history is downloaded only for held or ordered securities.
+  - Ranked database search (exact symbol first, then companies by size with their home listing first), about 70–160 ms over 31,000 rows.
+  - Website: searchable Securities page with paging, market cap and last price, a Buy link, a search box in the order and initial-portfolio forms, "Request a security" with "My requests". Organizer: Requests tab (approve/reject with a note) and a searchable Securities tab.
+- Tests: 238 Python, 24 unit, 18 browser. Deliberate-bug checks: fill strictly after submission, sells first, fee cap, cash rule (engine and SQL), buys-only eligibility, USD 1B rule, never undo a block, pence-to-pounds. One test gap found and closed (the block check).
+- Next: milestone 5 (online database and website, merge to main).
+
 ## 2026-11-22 · branch: feature/web-app (milestone 4, the website)
 - Installed the Impeccable design plugin and wrote `PRODUCT.md` (who uses the site, rules it must respect, brand facts). Impeccable proposed visual directions on a choice page; the user chose the familiar "category standard" brokerage layout, with Robinhood and Futu moomoo as the quality bar. The direction is recorded in `.impeccable/surfaces/`.
 - Built `web/` (Next.js 16, TypeScript, Tailwind, Supabase login): landing, log in, sign up, join with invite code, dashboard (value headline with a chart you can scrub, like Robinhood), portfolio, orders (buy in USD, sell shares or all, no price field), securities, schedule (Beijing + UTC), three leaderboards with a chart, rules filled from the live settings, settings, and the organizer area (approve, invites, settings with fairness warnings, windows, securities, data issues, job runs, audit log, recalculation). Light and dark mode; sidebar on laptop, tab bar on phone.

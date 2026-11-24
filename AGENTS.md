@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## Goal
-A secure, automated virtual stock trading competition for the Fudan University EMF program (working title: **Fudan EMF Global Investment Challenge**). Roughly 20–50 students each get USD 1,000,000 of virtual capital and trade real global stocks and ETFs at real closing prices: an initial portfolio, then one trading window per month. The system calculates daily NAV, volatility, Sharpe ratios and three leaderboards automatically. Two student organizers administer it. Everything must be free: no paid services, only the AI agents we already have.
+A secure, automated virtual stock trading competition for the Fudan University EMF program (working title: **Fudan EMF Global Investment Challenge**). Roughly 20–50 students each get USD 1,000,000 of virtual capital and trade real global stocks and ETFs at real closing prices: an initial portfolio at the previous Friday close, then trading at any time, each order filling at its market's next close (monthly windows remain available as a setting). The system calculates daily NAV, volatility, Sharpe ratios and three leaderboards automatically. Two student organizers administer it. Everything must be free: no paid services, only the AI agents we already have.
 
 Full brief: the organizers' plan, revised in the session of 2026-11-21. Calculation rules: `docs/CONVENTIONS.md`. Security model: `docs/SECURITY.md`. Data sources and checks: `docs/MARKET_DATA.md`.
 
@@ -9,7 +9,7 @@ Full brief: the organizers' plan, revised in the session of 2026-11-21. Calculat
 - **Engine (Python 3.13, standard library only)** in `engine/`: ledger, order execution, dividends/splits, FX, NAV, statistics, leaderboards. Exact `Decimal` math.
 - **Database + login: Supabase free tier** (Postgres + Auth + row-level security). Schema, security rules and the student/admin functions are in `supabase/migrations/`. The engine ↔ database bridge, daily job and demo seed are in `engine/db/`. Driver: `psycopg`. *Milestone 2: done locally.*
 - **Market data:** yfinance (prices, dividends, splits), ECB via Frankfurter (FX, with Yahoo fallback for TWD), US Treasury 13-week bill (risk-free; FRED fallback), and `exchange_calendars` (holidays, early closes). Providers are in `engine/providers/`; the updater is `engine/db/market_update.py`. *Milestone 3: done.*
-- **Scheduled jobs: GitHub Actions:** `daily.yml` (08:30 Beijing, Tue–Sat: data + valuation), `backup.yml` (weekly), `add-securities.yml` (organizers add symbols). They only run from `main` and once the `DATABASE_URL` secret exists (milestone 5).
+- **Scheduled jobs: GitHub Actions:** `daily.yml` (08:30 Beijing, Tue–Sat: catalog + data + valuation), `intraday.yml` (about 1 h after Asia, Europe and US closes: execution), `backup.yml` (weekly), `add-securities.yml` (emergency manual adds). They only run from `main` and once the `DATABASE_URL` secret exists (milestone 5).
 - **Website: Next.js 16 + TypeScript + Tailwind on Vercel Hobby (free)** in `web/` (see `web/README.md`). Design context: `PRODUCT.md`, `DESIGN.md`, `.impeccable/` (Impeccable plugin). *Milestone 4: done locally.*
 
 ## How to run
@@ -24,11 +24,13 @@ supabase start              # local Supabase: database, logins, web API
 python -m engine.db.local_env   # writes local connection settings into .env (never committed)
 supabase db reset           # rebuild the database from supabase/migrations/
 python -m engine.db.seed_demo   # fill it with the demo (Alice, Ben, Chen, Divya; admins admin1/admin2)
-python -m engine.db.seed_practice   # practice competition on REAL prices, trading window open 7 days (needs internet)
+python -m engine.db.seed_practice   # practice competition on REAL prices, open for trading now (needs internet)
 python -m engine.db.jobs --date 2026-04-30   # run the daily valuation job by hand
 python -m engine.db.securities add AAPL 005930.KS SSO:LEVERAGED_ETF   # add real securities (refuses crypto/futures)
 python -m engine.db.market_update --since 2025-12-01   # download real prices/FX/rates (backfill)
-python -m engine.db.daily   # what GitHub runs every morning: download + valuation of REAL competitions
+python -m engine.db.daily   # what GitHub runs every morning: catalog + download + valuation of REAL competitions
+python -m engine.db.intraday   # what GitHub runs ~1 h after each market group closes: new closes + execution
+python -m engine.db.catalog refresh   # list every stock >= USD 1B and every ETF (~31,000, ~3 min, needs internet)
 RUN_LIVE=1 pytest engine/tests/test_live_sources.py   # check the free data sources are reachable
 pytest                      # all tests (database tests are skipped if Supabase isn't running)
 cd web && npm install && npm run dev   # the website: http://localhost:3000
@@ -62,11 +64,20 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 - PostgREST refuses an embed when two foreign keys link the same tables (`participants` ↔ `competitions`): name the key, e.g. `competitions!participants_competition_id_fkey(...)`.
 - Next.js has its own hidden `role="alert"` element; tests should find form messages by a test id, not by role.
 - npm on this Mac failed with UNABLE_TO_GET_ISSUER_CERT_LOCALLY while curl worked: use `NODE_EXTRA_CA_CERTS` with the Mac's exported certificates (web/README.md), never turn TLS checks off.
+- Deliberate-bug checks must run with `PYTHONDONTWRITEBYTECODE=1` (or clear `__pycache__`). A bug and its undo of the same size within the same second left Python running the cached bugged version.
+- A deliberate-bug check on SQL means changing the LIVE database function and restoring it afterwards; editing the migration file changes nothing in a running database.
+- Every new rule needs a test that shows the opposite case too: the "never undo an organizer block" check first passed because the test never re-listed the blocked security.
+- Exchange rates are part of determinism: a rule like "the day's rate" gives different answers depending on when the job runs. Use "the rate already published at that moment".
+- Same company, several listings: Yahoo reports different market caps per listing. Rank by company (same name) and prefer the home market, not by raw market cap.
+- With tens of thousands of securities, never load them all: the website searches page by page, and the valuation job loads only securities with prices or orders.
 
 ## Current state
-- **Done:** Project setup. Milestone 1, the engine. Milestone 2, the database and security. Milestone 3, real market data and GitHub Actions. Milestone 4, the website (`web/`): every student and organizer page, the per-user red/green setting, and a practice competition on real prices. Tests: 187 Python (plus 11 live checks), 20 unit and 13 browser tests for the website. Everything is local; there is no online database yet.
-- **In progress:** nothing. Branch `feature/web-app` (made from `feature/engine-core`) holds milestone 4; nothing is merged into main.
-- **Next:** milestone 5: online Supabase + Vercel, the `DATABASE_URL` GitHub secret, merging to main so the schedule runs. Then send the Fudan/EMF logo file so it can replace the text wordmark.
+- **Done:** Milestones 1–4 (engine, database and security, real market data, website). Since milestone 4:
+  - **Trading any time** (`trading_mode = CONTINUOUS`, the default for new competitions): every order fills at its market's next official close and appears about an hour later. Fee 0.05%, at most USD 10. Fractional shares. The demo keeps monthly windows.
+  - **Securities catalog**: every stock with a market cap of at least USD 1B and every ETF on the 17 supported exchanges (~31,000), refreshed every morning. Students search and trade them, and can request missing ones; an organizer approves.
+  - Tests: 238 Python (plus 11 live checks), 24 unit and 18 browser tests.
+- **In progress:** nothing. Branch `feature/trading-and-catalog` (from `feature/web-app`, which comes from `feature/engine-core`). Nothing is merged into main.
+- **Next:** milestone 5: online Supabase + Vercel, the `DATABASE_URL` GitHub secret, merging to main so the schedules run. Then the Fudan/EMF logo file.
 
 ## Decisions
 | Date | Decision | Why |
@@ -102,3 +113,15 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 | 2026-11-22 | Red = up or green = up is a per-user setting (cookie, default red = up), always with a + / − sign | Chinese and Western conventions differ; colour is never the only signal |
 | 2026-11-22 | The website reads with the user's own login and writes only through the secure functions; no service key in `web/` | The database stays the only place rules are enforced |
 | 2026-11-22 | `check_ledger_invariants` runs as SECURITY DEFINER (migration 20261122000001) | The deferred check ran with the website user's rights and blocked organizer approvals |
+| 2026-11-24 | Trading any time replaces monthly windows for new competitions (`trading_mode`); windows stay available | User's request; the demo history keeps windows |
+| 2026-11-24 | Orders fill at the first close strictly after submission, no cut-off; trades appear ~1 h after the close | User's rules. Closes count 45 min after the bell (was 2 h); later Yahoo corrections go through the correction rules |
+| 2026-11-24 | Buys are a USD amount, sells a number of shares (fractions allowed) or "sell all" | User's choice |
+| 2026-11-24 | Fee 0.05% of the trade, rounded up, capped at USD 10 | User's choice: like a real broker, discourages churn |
+| 2026-11-24 | A buy may use pending sells whose market closes before or at the same close; at the same close sells go first; a short buy uses all available cash | User's choice |
+| 2026-11-24 | Continuous trades convert at the latest ECB rate already published at the close (Asia: previous business day) | Without it, the same trade would get a different rate at 1 h vs the next morning |
+| 2026-11-24 | Blocked securities can always be sold (eligibility only stops buys) | A holder must never be stuck with a position; the CLI already promised it |
+| 2026-11-24 | Catalog: stocks >= USD 1B + all ETFs on the supported exchanges, via Yahoo's screener, refreshed daily, only ever adds | User's choice; ~160 requests, ~3 min |
+| 2026-11-24 | Leveraged/inverse ETFs included, marked `LEVERAGED_ETF` (Yahoo category, or clear name markers) | User's choice; organizers can switch the type off |
+| 2026-11-24 | Full price history only for held or ordered securities; the catalog keeps a daily snapshot for display | Keeps the daily job fast with 31,000 securities |
+| 2026-11-24 | Students request missing securities; organizers approve; the morning job validates and adds | User's choice |
+| 2026-11-24 | Branch `feature/trading-and-catalog` from `feature/web-app` | main has no milestones yet |
