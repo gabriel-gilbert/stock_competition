@@ -2,6 +2,13 @@
 
 Newest entries first.
 
+## 2026-11-25 · branch: feature/class-view (from fix/connection-url)
+- Online: the Supabase project is set up (all migrations pushed, catalog filled by the first GitHub run), the website is live on Vercel, the `DATABASE_URL` secret works, and main holds everything. A trial competition (`trial-2026`, invite code `TRIAL-2026`) was created online with `setup_competition`.
+- Fix: the database address is now read with the driver's own parser and errors never echo it (a password with special characters made Python print part of it once).
+- New: classmates' holdings and trades become visible after 7 days; the class portfolio (all students added together) with a live return and delayed holdings; a Class page; clicking a name on the leaderboard opens that competitor's page; a "Class portfolio" line on the leaderboard chart; organizer setting for the delay.
+- Tests: 253 Python, 24 unit, 21 browser. Deliberate-bug checks: removing the delay and removing the membership check both make tests fail.
+- Next: merge into main (with the user's OK), `supabase db push --remote`, then switch the trial to "After a delay" in Organizer → Settings.
+
 ## 2026-11-24 (later) · branch: feature/trading-and-catalog (milestone 5 prepared)
 - `docs/DEPLOY.md`: step-by-step guide to go online for free (Supabase project, `supabase db push`, Vercel with root `web`, the `DATABASE_URL` secret using the Session pooler, merge to main, first catalog run, creating the competition, checks).
 - `engine/db/setup_competition.py`: creates the REAL competition (name, dates, organizers by email, invite code, S&P 500 benchmark) with the agreed default rules; `--dry-run` first. 6 tests.

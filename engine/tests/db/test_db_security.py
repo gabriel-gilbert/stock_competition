@@ -12,7 +12,8 @@ WEB_ROLES = ("anon", "authenticated")
 STUDENT_CALLABLE = {"submit_order", "submit_initial_portfolio", "cancel_order", "join_competition",
                     "admin_approve_participant", "admin_create_invite", "admin_update_settings",
                     "admin_upsert_window", "admin_set_security_eligibility", "admin_resolve_exception",
-                    "admin_request_recompute", "request_security", "admin_decide_security_request"}
+                    "admin_request_recompute", "request_security", "admin_decide_security_request",
+                    "classmate_holdings", "classmate_trades", "class_holdings", "class_performance"}
 # Read-only and harmless: "when is this market's next close?" (public calendar facts, no data access)
 READ_ONLY_CALLABLE = {"next_close", "next_closes", "search_securities"}
 

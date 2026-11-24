@@ -357,3 +357,52 @@ export const getExpectedFills = cache(async (orders: { id: string; status: strin
   }));
   return new Map(rows);
 });
+
+// ---- seeing classmates (holdings and trades only once they are old enough; class return live) ----
+
+export type ClassPoint = { date: string; total_nav: number; students: number; cumulative_return: number };
+
+/** The class portfolio's return, live: all students' values added together. */
+export const getClassPerformance = cache(async (competitionId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.rpc("class_performance", { p_competition: competitionId });
+  return (data ?? []) as ClassPoint[];
+});
+
+export type ClassHoldings = {
+  as_of: string; students: number; total_nav: number; cash: number;
+  holdings: { security_id: string; name: string | null; kind: string | null; value_usd: number; holders: number }[];
+} | null;
+
+/** The class portfolio's holdings, as of the latest valuation old enough to be shown (null: nothing yet / private). */
+export const getClassHoldings = cache(async (competitionId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.rpc("class_holdings", { p_competition: competitionId });
+  return (data ?? null) as ClassHoldings;
+});
+
+export type ClassmateHolding = { security_id: string; shares: string; value_usd: string; currency?: string; price_local?: string };
+export type ClassmatePortfolio = { participant_id: string; display_name: string; as_of: string; nav: number; cash: number; holdings: ClassmateHolding[] };
+
+export const getClassmateHoldings = cache(async (competitionId: string, participantId?: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.rpc("classmate_holdings", { p_competition: competitionId, p_participant: participantId });
+  return (data ?? []) as unknown as ClassmatePortfolio[];
+});
+
+export const getClassmateTrades = cache(async (competitionId: string, participantId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.rpc("classmate_trades", { p_competition: competitionId, p_participant: participantId });
+  return data ?? [];
+});
+
+/** "Holdings and trades are shown 7 days later" / null when classmates' holdings are private. */
+export function visibilityNote(s: { holdings_visibility: string | null; holdings_delay_days?: number | null } | null) {
+  if (!s) return null;
+  switch (s.holdings_visibility) {
+    case "DELAYED": return `Holdings and trades are shown ${s.holdings_delay_days ?? 7} days later, so nobody can copy in real time.`;
+    case "PUBLIC": return "Holdings and trades are shown as soon as they are valued.";
+    case "AFTER_WINDOW": return "Holdings are shown as they were when the last trading window closed.";
+    default: return null;
+  }
+}

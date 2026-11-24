@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeftRight, BookOpen, CalendarDays, LayoutDashboard, Menu, PieChart, Search, Settings, ShieldCheck, Trophy, X,
+  ArrowLeftRight, BookOpen, CalendarDays, LayoutDashboard, Menu, PieChart, Search, Settings, ShieldCheck, Trophy, Users, X,
 } from "lucide-react";
 import { cx } from "@/components/ui";
 
@@ -13,6 +13,7 @@ const MAIN = [
   { href: "/portfolio", label: "Portfolio", icon: PieChart },
   { href: "/orders", label: "Orders", icon: ArrowLeftRight },
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
+  { href: "/class", label: "Class", icon: Users },
   { href: "/securities", label: "Securities", icon: Search },
   { href: "/schedule", label: "Schedule", icon: CalendarDays },
   { href: "/rules", label: "Rules", icon: BookOpen },

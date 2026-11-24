@@ -11,7 +11,9 @@ export default async function Rules() {
   const s = await getSettings(comp.id);
   if (!s) return <PageHeader title="Rules" sub="The organizers have not published settings yet." />;
   const kinds = (s.allowed_kinds ?? []).map((k: string) => KIND[k] ?? k).join(", ");
-  const visibility = s.holdings_visibility === "PUBLIC" ? "Classmates can see your holdings."
+  const visibility = s.holdings_visibility === "DELAYED"
+    ? `Classmates can see your holdings and trades once they are ${s.holdings_delay_days} days old, never in real time. The class portfolio (everyone added together) shows its return live and its holdings with the same delay.`
+    : s.holdings_visibility === "PUBLIC" ? "Classmates can see your holdings."
     : s.holdings_visibility === "AFTER_WINDOW" ? "Classmates can see your holdings after each trading window closes."
       : "Classmates see your performance (value, return, risk, rank, number of holdings) but never your holdings.";
 

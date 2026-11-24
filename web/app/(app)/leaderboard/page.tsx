@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getCompetitionSeries, getCurrent, getLeaderboard, getSettings } from "@/lib/data";
+import { getClassPerformance, getCompetitionSeries, getCurrent, getLeaderboard, getSettings, visibilityNote } from "@/lib/data";
 import { day, integer, pct, ratio, usd } from "@/lib/format";
 import { ReturnsChart, type Line } from "@/components/charts";
 import { Card, Change, Empty, PageHeader, Table, cx, td, tdr, th, thr } from "@/components/ui";
@@ -19,7 +19,8 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
   const comp = (await getCurrent())!;
   const { board: b } = await searchParams;
   const board = BOARDS.find((x) => x.id === b) ?? BOARDS[0];
-  const [lb, series, settings] = await Promise.all([getLeaderboard(comp.id), getCompetitionSeries(comp.id), getSettings(comp.id)]);
+  const [lb, series, settings, klass] = await Promise.all([getLeaderboard(comp.id), getCompetitionSeries(comp.id), getSettings(comp.id),
+    getClassPerformance(comp.id)]);
   const meId = comp.participant?.id;
   const minObs = settings?.min_risk_observations ?? 63;
   const lambda = settings?.risk_penalty_lambda ?? 0.5;
@@ -33,11 +34,17 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
     emphasis: (s.isBenchmark ? "bench" : s.id === meId ? "me" : "other") as Line["emphasis"],
     points: s.points.map((p) => ({ date: p.date, value: Number(p.cumulative_return ?? 0) })),
   })).sort((a, b2) => (a.emphasis === "me" ? -1 : b2.emphasis === "me" ? 1 : 0));
+  if (klass.length > 0) {
+    // all students' portfolios added together, live
+    lines.splice(1, 0, { id: "class", name: "Class portfolio", emphasis: "class",
+      points: klass.map((p) => ({ date: p.date, value: Number(p.cumulative_return) })) });
+  }
 
   return (
     <>
       <PageHeader title="Leaderboard"
-        sub={lb.asOf ? `As of the ${day(lb.asOf)} close · ${lb.rows.length} participants. Classmates see performance only, never holdings.` : undefined} />
+        sub={lb.asOf ? `As of the ${day(lb.asOf)} close · ${lb.rows.length} participants. Click a name to see their page. `
+          + (visibilityNote(settings) ?? "Classmates see performance only, never holdings.") : undefined} />
 
       <nav aria-label="Leaderboards" className="mb-4 flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-neutral-soft p-1">
         {BOARDS.map((x) => (
@@ -69,7 +76,10 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
                 <li key={r.participant_id} className={cx("flex items-center gap-3 px-5 py-3", mine && "bg-accent-soft/60")}>
                   <span className="num w-7 text-[17px] font-bold text-ink">{r[board.key]}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold text-ink">{r.display_name}{mine && <span className="ml-2 text-[13px] font-medium text-accent-ink">You</span>}</p>
+                    <p className="truncate font-semibold text-ink">
+                      <Link href={`/class/${r.participant_id}`} className="hover:underline">{r.display_name}</Link>
+                      {mine && <span className="ml-2 text-[13px] font-medium text-accent-ink">You</span>}
+                    </p>
                     <p className="num text-[13px] text-muted">Vol {pct(r.annual_volatility, 1)} · Sharpe {ratio(r.sharpe)} · {r.holdings_count} holdings</p>
                   </div>
                   <div className="text-right">
@@ -101,7 +111,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
                   <tr key={r.participant_id} className={mine ? "bg-accent-soft/60" : undefined} aria-current={mine ? "true" : undefined}>
                     <td className={td + " num pl-2 text-[17px] font-bold text-ink"}>{r[board.key]}</td>
                     <td className={td}>
-                      <span className="font-semibold text-ink">{r.display_name}</span>
+                      <Link href={`/class/${r.participant_id}`} className="font-semibold text-ink hover:underline">{r.display_name}</Link>
                       {mine && <span className="ml-2 text-[13px] font-medium text-accent-ink">You</span>}
                     </td>
                     <td className={tdr}>{usd(r.nav, { decimals: 0 })}</td>

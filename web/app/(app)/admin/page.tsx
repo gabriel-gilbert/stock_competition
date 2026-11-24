@@ -183,7 +183,7 @@ async function SettingsTab({ competitionId }: { competitionId: string }) {
     initial_price_mode: s.initial_price_mode, window_price_mode: s.window_price_mode,
     allow_historical_prices: s.allow_historical_prices, max_stale_days: s.max_stale_days, max_fill_delay_days: s.max_fill_delay_days,
     risk_penalty_lambda: s.risk_penalty_lambda, min_risk_observations: s.min_risk_observations, annualization_days: s.annualization_days,
-    allowed_kinds: s.allowed_kinds, holdings_visibility: s.holdings_visibility, leaderboard_public: s.leaderboard_public,
+    allowed_kinds: s.allowed_kinds, holdings_visibility: s.holdings_visibility, holdings_delay_days: s.holdings_delay_days, leaderboard_public: s.leaderboard_public,
   };
   const num = (name: keyof typeof original, label: string, hint?: string, step = "any") => (
     <Field label={label} htmlFor={name} hint={hint}>
@@ -253,12 +253,14 @@ async function SettingsTab({ competitionId }: { competitionId: string }) {
           <fieldset className="grid gap-4 sm:grid-cols-2">
             <legend className="mb-3 text-sm font-semibold text-ink">Scoring and privacy</legend>
             {num("risk_penalty_lambda", "Risk penalty λ")}
+            {num("holdings_delay_days", "Delay before classmates see holdings and trades (days)", "Used with \"After a delay\". 7 = one week.", "1")}
             {num("min_risk_observations", "Daily returns before risk ranking", undefined, "1")}
             <Field label="Classmates can see holdings" htmlFor="holdings_visibility">
               <select id="holdings_visibility" name="holdings_visibility" defaultValue={s.holdings_visibility ?? ""} className={field.input}>
                 <option value="PRIVATE">Never (performance only)</option>
+                <option value="DELAYED">After a delay (days below)</option>
                 <option value="AFTER_WINDOW">After each window closes</option>
-                <option value="PUBLIC">Always</option>
+                <option value="PUBLIC">Always, without delay</option>
               </select>
             </Field>
             <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink">

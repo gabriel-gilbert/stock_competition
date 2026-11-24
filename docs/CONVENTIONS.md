@@ -66,6 +66,15 @@ This document describes how the engine (`engine/`) calculates everything. Organi
 - A price older than 5 trading days raises a STALE_PRICE alert.
 - Every NAV can be rebuilt from the ledger plus the stored prices. A recalculation after a data correction is written to the audit log.
 
+## Seeing classmates and the class portfolio
+- Setting `holdings_visibility` (default for new competitions: `DELAYED`, with `holdings_delay_days = 7`):
+  - **Holdings:** each classmate's positions as of their latest valuation dated at least 7 days before today (Beijing calendar days).
+  - **Trades:** a classmate's executed trades with a fill date at least 7 days ago. Pending or rejected orders are never shown.
+  - Other options: never (`PRIVATE`), after each window closes (`AFTER_WINDOW`), always without delay (`PUBLIC`).
+- **Class portfolio** = every approved student's portfolio added together (the S&P 500 benchmark is not a student).
+  - **Return, live:** total value of all students ÷ (number of students × starting capital) − 1, on every valuation day. Everyone starts with the same capital, so this equals the return of one big combined portfolio.
+  - **Holdings:** the same delay as above, as of the latest valuation day that is old enough: per security, the summed USD value, its weight in the class total, and how many students hold it.
+
 ## Statistics
 | Statistic | Formula |
 |---|---|

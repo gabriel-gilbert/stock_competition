@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { login, pickSecurity, supabaseAs, trackErrors, switchCompetition } from "./helpers";
 
-const PAGES = ["/dashboard", "/portfolio", "/orders", "/leaderboard", "/leaderboard?board=risk", "/securities", "/schedule", "/rules", "/settings"];
+const PAGES = ["/dashboard", "/portfolio", "/orders", "/leaderboard", "/leaderboard?board=risk", "/class", "/securities", "/schedule", "/rules", "/settings"];
 
 test("logged-out visitors are sent to the login page", async ({ page }) => {
   for (const p of ["/dashboard", "/orders", "/admin"]) {
@@ -57,7 +57,7 @@ test("the leaderboard order equals the database, and shows no holdings of classm
   const { data: rows } = await sb.from("leaderboard_snapshots").select("display_name").eq("competition_id", last!.competition_id)
     .eq("as_of", last!.as_of).order("rank_return");
   await page.goto("/leaderboard");
-  const names = await page.locator("tbody tr td:nth-child(2) span:first-child").allTextContents();
+  const names = await page.locator("tbody tr td:nth-child(2) a").allTextContents();
   expect(names).toEqual(rows!.map((r) => r.display_name));
   // Row-level security: Alice cannot read Ben's holdings at all
   const { data: others } = await sb.from("nav_snapshots").select("participant_id").neq("participant_id", "00000000-0000-0000-0000-000000000000");

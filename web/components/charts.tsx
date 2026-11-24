@@ -8,7 +8,7 @@ import { cx } from "@/components/ui";
 import { day, signedPct, signedUsd, usd } from "@/lib/format";
 
 export type Point = { date: string; value: number };
-export type Line = { id: string; name: string; points: Point[]; emphasis?: "me" | "bench" | "other" };
+export type Line = { id: string; name: string; points: Point[]; emphasis?: "me" | "bench" | "class" | "other" };
 
 function css(name: string, fallback: string) {
   if (typeof window === "undefined") return fallback;
@@ -163,7 +163,8 @@ export function ReturnsChart({ lines, height = 300 }: { lines: Line[]; height?: 
     let i = 0;
     return lines.map((l) => ({
       ...l,
-      colour: l.emphasis === "me" ? "var(--chart-me)" : l.emphasis === "bench" ? "var(--chart-bench)" : OTHER_COLOURS[i++ % OTHER_COLOURS.length],
+      colour: l.emphasis === "me" ? "var(--chart-me)" : l.emphasis === "bench" ? "var(--chart-bench)"
+        : l.emphasis === "class" ? "var(--ink-2)" : OTHER_COLOURS[i++ % OTHER_COLOURS.length],
     }));
   }, [lines]);
 
@@ -173,7 +174,7 @@ export function ReturnsChart({ lines, height = 300 }: { lines: Line[]; height?: 
     const series = coloured.map((l) => {
       const colour = l.colour.startsWith("var(") ? css(l.colour.slice(4, -1), "#888") : l.colour;
       const s = chart.addSeries(LineSeries, {
-        color: colour, lineWidth: l.emphasis === "me" ? 3 : 2,
+        color: colour, lineWidth: l.emphasis === "me" || l.emphasis === "class" ? 3 : 2,
         lineStyle: l.emphasis === "bench" ? LineStyle.Dashed : LineStyle.Solid,
         priceLineVisible: false, lastValueVisible: false, crosshairMarkerRadius: 3,
       });
@@ -207,7 +208,7 @@ export function ReturnsChart({ lines, height = 300 }: { lines: Line[]; height?: 
           </>
         ) : (
           coloured.map((l) => (
-            <span key={l.id} className={cx("flex items-center gap-1.5", l.emphasis === "me" ? "font-semibold text-ink" : "text-muted")}>
+            <span key={l.id} className={cx("flex items-center gap-1.5", l.emphasis === "me" || l.emphasis === "class" ? "font-semibold text-ink" : "text-muted")}>
               {l.emphasis === "bench"
                 ? <i aria-hidden className="h-0 w-4 border-t-2 border-dashed" style={{ borderColor: "var(--chart-bench)" }} />
                 : <i aria-hidden className="h-0.5 w-4 rounded" style={{ background: l.colour }} />}

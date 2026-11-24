@@ -76,7 +76,7 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 - **Done:** Milestones 1–4 (engine, database and security, real market data, website). Since milestone 4:
   - **Trading any time** (`trading_mode = CONTINUOUS`, the default for new competitions): every order fills at its market's next official close and appears about an hour later. Fee 0.05%, at most USD 10. Fractional shares. The demo keeps monthly windows.
   - **Securities catalog**: every stock with a market cap of at least USD 1B and every ETF on the 17 supported exchanges (~31,000), refreshed every morning. Students search and trade them, and can request missing ones; an organizer approves.
-  - Tests: 244 Python (plus 11 live checks), 24 unit and 18 browser tests.
+  - Tests: 253 Python (plus 11 live checks), 24 unit and 21 browser tests.
 - **In progress:** nothing. Branch `feature/trading-and-catalog` (from `feature/web-app`, which comes from `feature/engine-core`). Nothing is merged into main.
 - **Next:** milestone 5, prepared: `docs/DEPLOY.md` (step-by-step), `engine/db/setup_competition.py` (create the real competition), GitHub actions updated to v7. Waiting for the user's accounts: Supabase project, Vercel import, the `DATABASE_URL` secret, and approval to merge into main. Then the Fudan/EMF logo file.
 
@@ -126,3 +126,6 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 | 2026-11-24 | Full price history only for held or ordered securities; the catalog keeps a daily snapshot for display | Keeps the daily job fast with 31,000 securities |
 | 2026-11-24 | Students request missing securities; organizers approve; the morning job validates and adds | User's choice |
 | 2026-11-24 | Branch `feature/trading-and-catalog` from `feature/web-app` | main has no milestones yet |
+| 2026-11-25 | Classmates' holdings and trades visible after 7 days (`holdings_visibility = DELAYED`, `holdings_delay_days = 7`, the new default) | User's request: learn from each other without copying in real time |
+| 2026-11-25 | Class portfolio = all students' portfolios added together; return live, holdings with the same delay; computed in SQL from stored valuations | User's choice; a display figure like the leaderboard views |
+| 2026-11-25 | Clicking a competitor on the leaderboard opens their page (live performance, delayed holdings and trades) | User's request |

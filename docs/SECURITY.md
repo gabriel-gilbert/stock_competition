@@ -40,6 +40,13 @@ This explains, in plain language, why students can't cheat. All rules are enforc
 - Deliberate-bug checks: weakening a policy, a trigger, the row lock or a permission each makes a test fail.
 - **Organizer approval through the real web API** (regression test, 2026-11-22): the "never negative" ledger check is checked at COMMIT, after the secure function has returned, so it must run with the owner's rights (`security definer`). Before the fix, it ran with the website user's rights and refused every approval.
 
+## What classmates can see
+- Performance (value, return, risk, rank) is live for members of the competition.
+- Holdings and executed trades only once they are old enough (default 7 days), through read-only functions
+  (`classmate_holdings`, `classmate_trades`, `class_holdings`, `class_performance`) that check membership first.
+  Students of another competition and visitors who aren't logged in get nothing. Tests check the delay, the
+  "private" setting and outsiders, and deliberate-bug checks (no delay, no membership check) make them fail.
+
 ## Security requests
 - A student can request a security that isn't in the catalog (at most 5 waiting at a time). They see only their own requests.
 - Only organizers can approve or reject; each decision is in the audit log.

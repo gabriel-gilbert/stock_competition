@@ -183,7 +183,7 @@ const SETTING_KINDS: Record<string, "number" | "boolean" | "text" | "kinds" | "d
   end_date: "text", max_holdings: "number", max_position_weight: "number", fractional_shares: "boolean",
   transaction_cost_bps: "number", transaction_cost_cap_usd: "number", trading_mode: "text", window_price_mode: "text", allow_historical_prices: "boolean",
   max_stale_days: "number", max_fill_delay_days: "number", risk_penalty_lambda: "number",
-  min_risk_observations: "number", annualization_days: "number", holdings_visibility: "text",
+  min_risk_observations: "number", annualization_days: "number", holdings_visibility: "text", holdings_delay_days: "number",
   leaderboard_public: "boolean", launch_date: "text", initial_deadline: "datetime", starting_capital: "number",
   initial_price_mode: "text", allowed_kinds: "kinds",
 };
