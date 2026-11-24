@@ -2,13 +2,13 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { submitInitialPortfolio, submitOrder } from "@/lib/actions";
+import { submitInitialPortfolio, submitOrder, type SecurityOption } from "@/lib/actions";
+import { SecurityPicker } from "@/components/security-picker";
 import { Result, Submit } from "@/components/form";
 import { btn, cx, field } from "@/components/ui";
 import { beijing, shares as fmtShares, usd } from "@/lib/format";
 import { estimateFee, type FeeRule } from "@/lib/fees";
 
-export type SecOption = { id: string; name: string; currency: string; exchange: string; mic: string; lastClose?: string };
 export type PosOption = { id: string; name: string; shares: number; mic: string };
 export type CloseInfo = Record<string, { name: string; next_close: string }>;
 function feeText(fee: FeeRule) {
@@ -32,8 +32,8 @@ function newKey() {
 }
 
 /** One buy or sell. There is deliberately no price and no time field: the database sets both. */
-export function OrderForm({ securities, positions, cash, pendingBuys, closes, fee, continuous }: {
-  securities: SecOption[]; positions: PosOption[]; cash: number; pendingBuys: number;
+export function OrderForm({ initialBuy = null, positions, cash, pendingBuys, closes, fee, continuous }: {
+  initialBuy?: SecurityOption | null; positions: PosOption[]; cash: number; pendingBuys: number;
   closes: CloseInfo; fee: FeeRule; continuous: boolean;
 }) {
   const [key, setKey] = useState(newKey);
@@ -46,10 +46,9 @@ export function OrderForm({ securities, positions, cash, pendingBuys, closes, fe
   const [side, setSide] = useState<"BUY" | "SELL">("BUY");
   const [sellAll, setSellAll] = useState(false);
   const [sellId, setSellId] = useState(positions[0]?.id ?? "");
-  const [buyId, setBuyId] = useState("");
+  const [buying, setBuying] = useState<SecurityOption | null>(initialBuy);
   const [amount, setAmount] = useState("");
   const held = positions.find((p) => p.id === sellId);
-  const buying = securities.find((s) => s.id === buyId);
   const amountNum = Number(amount.replace(/[,\s$]/g, ""));
   const estFee = estimateFee(amountNum, fee);
   const available = Math.max(0, cash - pendingBuys);
@@ -71,15 +70,7 @@ export function OrderForm({ securities, positions, cash, pendingBuys, closes, fe
 
       {side === "BUY" ? (
         <>
-          <div>
-            <label htmlFor="security" className={field.label}>Security</label>
-            <select id="security" name="security" required value={buyId} onChange={(e) => setBuyId(e.target.value)} className={field.input}>
-              <option value="" disabled>Choose a security…</option>
-              {securities.map((s) => (
-                <option key={s.id} value={s.id}>{s.name} · {s.id} · {s.currency}</option>
-              ))}
-            </select>
-          </div>
+          <SecurityPicker name="security" id="security" label="Security" initial={initialBuy} onChange={setBuying} />
           <div>
             <label htmlFor="amount" className={field.label}>Amount to invest (USD)</label>
             <div className="relative">
@@ -131,30 +122,25 @@ export function OrderForm({ securities, positions, cash, pendingBuys, closes, fe
 }
 
 /** The initial portfolio: up to the holdings limit, each with a weight of the starting capital. */
-export function InitialPortfolioForm({ securities, maxHoldings, capital }: { securities: SecOption[]; maxHoldings: number; capital: number }) {
+export function InitialPortfolioForm({ maxHoldings, capital }: { maxHoldings: number; capital: number }) {
   const [state, run] = useActionState(submitInitialPortfolio, null);
   const [rows, setRows] = useState([{ k: 1, id: "", w: "" }]);
   const total = useMemo(() => rows.reduce((s, r) => s + (Number(r.w) || 0), 0), [rows]);
   const over = total > 100.0001;
-  const chosen = new Set(rows.map((r) => r.id));
 
   return (
     <form action={run} className="space-y-4">
       <div className="space-y-2">
-        <div className="grid grid-cols-[1fr_96px_36px] gap-2 text-[13px] font-medium text-ink-2">
-          <span>Security</span><span>Weight %</span><span className="sr-only">Remove</span>
-        </div>
         {rows.map((r, i) => (
-          <div key={r.k} className="grid grid-cols-[1fr_96px_36px] items-center gap-2">
-            <select name="security" aria-label={`Security ${i + 1}`} value={r.id} required
-              onChange={(e) => setRows(rows.map((x) => (x.k === r.k ? { ...x, id: e.target.value } : x)))} className={field.input}>
-              <option value="" disabled>Choose…</option>
-              {securities.map((s) => (
-                <option key={s.id} value={s.id} disabled={chosen.has(s.id) && s.id !== r.id}>{s.name} · {s.id}</option>
-              ))}
-            </select>
-            <input name="weight" aria-label={`Weight ${i + 1} in percent`} inputMode="decimal" value={r.w} required placeholder="10"
-              onChange={(e) => setRows(rows.map((x) => (x.k === r.k ? { ...x, w: e.target.value } : x)))} className={field.input + " text-right"} />
+          <div key={r.k} className="grid grid-cols-[1fr_96px_36px] items-end gap-2">
+            <SecurityPicker name="security" id={`security-${r.k}`} label={`Security ${i + 1}`}
+              exclude={rows.filter((x) => x.k !== r.k).map((x) => x.id)}
+              onChange={(s) => setRows((all) => all.map((x) => (x.k === r.k ? { ...x, id: s?.id ?? "" } : x)))} />
+            <div>
+              <label htmlFor={`weight-${r.k}`} className={field.label}>Weight %</label>
+              <input id={`weight-${r.k}`} name="weight" inputMode="decimal" value={r.w} required placeholder="10"
+                onChange={(e) => setRows(rows.map((x) => (x.k === r.k ? { ...x, w: e.target.value } : x)))} className={field.input + " text-right"} />
+            </div>
             <button type="button" aria-label={`Remove row ${i + 1}`} disabled={rows.length === 1}
               onClick={() => setRows(rows.filter((x) => x.k !== r.k))} className={btn.ghost + " h-10 px-0"}>
               <Trash2 aria-hidden className="size-4" />

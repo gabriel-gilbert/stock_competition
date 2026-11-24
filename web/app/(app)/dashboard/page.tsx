@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUp, Clock } from "lucide-react";
 import {
   getCompetitionSeries, getCurrent, getLatestNav, getLatestStats, getLeaderboard, getNavSeries, getOrders, getRecentNavs,
-  getNextCloses, getSecurityMap, getSettings, getWindows,
+  getNextCloses, getSecuritiesByIds, getSettings, getWindows,
 } from "@/lib/data";
 import { beijing, beijingDate, day, integer, pct, ratio, shares, usd, until } from "@/lib/format";
 import { initialOpen, nextWindow, openWindow } from "@/lib/windows";
@@ -35,10 +35,10 @@ export default async function Dashboard() {
     );
   }
 
-  const [nav, navs, stats, orders, secs, recent] = await Promise.all([
-    getLatestNav(me.id), getNavSeries(me.id), getLatestStats(me.id), getOrders(me.id), getSecurityMap(comp.dataset),
-    getRecentNavs(me.id),
+  const [nav, navs, stats, orders, recent] = await Promise.all([
+    getLatestNav(me.id), getNavSeries(me.id), getLatestStats(me.id), getOrders(me.id), getRecentNavs(me.id),
   ]);
+  const secs = await getSecuritiesByIds((nav?.holdings ?? []).map((h) => h.security_id));
   const before = new Map((recent[1]?.holdings ?? []).map((h) => [h.security_id, h]));
   /** Price change of one holding since the previous valuation (only when its share count didn't change). */
   const dayChange = (id: string, sharesNow: string, priceNow: string) => {

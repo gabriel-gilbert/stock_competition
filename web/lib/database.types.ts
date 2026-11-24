@@ -571,14 +571,14 @@ isOneToOne: false
                   ]
                 },"securities": {
                   Row: {
-                    "created_at": string,"currency": string,"eligible": boolean,"feed": string,"id": string,"kind": Database["public"]['Enums']["security_kind"],"mic": string,"name": string,"symbol": string
+                    "created_at": string,"currency": string,"eligible": boolean,"feed": string,"id": string,"kind": Database["public"]['Enums']["security_kind"],"mic": string,"name": string,"source": string,"symbol": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"currency": string,"eligible"?: boolean,"feed"?: string,"id": string,"kind": Database["public"]['Enums']["security_kind"],"mic": string,"name": string,"symbol": string
+                    "created_at"?: string,"currency": string,"eligible"?: boolean,"feed"?: string,"id": string,"kind": Database["public"]['Enums']["security_kind"],"mic": string,"name": string,"source"?: string,"symbol": string
                   }
                   Update: {
-                    "created_at"?: string,"currency"?: string,"eligible"?: boolean,"feed"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["security_kind"],"mic"?: string,"name"?: string,"symbol"?: string
+                    "created_at"?: string,"currency"?: string,"eligible"?: boolean,"feed"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["security_kind"],"mic"?: string,"name"?: string,"source"?: string,"symbol"?: string
                   }
                   Relationships: [
                     {
@@ -603,6 +603,46 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "security_no_trade_days_security_id_fkey"
+      columns: ["security_id"]
+isOneToOne: false
+      referencedRelation: "securities"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"security_quotes": {
+                  Row: {
+                    "last_price": number | null,"market_cap_usd": number | null,"price_at": string | null,"price_currency": string | null,"security_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "last_price"?: number | null,"market_cap_usd"?: number | null,"price_at"?: string | null,"price_currency"?: string | null,"security_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "last_price"?: number | null,"market_cap_usd"?: number | null,"price_at"?: string | null,"price_currency"?: string | null,"security_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "security_quotes_security_id_fkey"
+      columns: ["security_id"]
+isOneToOne: true
+      referencedRelation: "securities"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"security_requests": {
+                  Row: {
+                    "created_at": string,"decided_at": string | null,"decided_by": string | null,"id": number,"note": string,"processed_at": string | null,"reason": string | null,"requested_by": string,"security_id": string | null,"status": string,"symbol": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: never,"note"?: string,"processed_at"?: string | null,"reason"?: string | null,"requested_by": string,"security_id"?: string | null,"status"?: string,"symbol": string
+                  }
+                  Update: {
+                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: never,"note"?: string,"processed_at"?: string | null,"reason"?: string | null,"requested_by"?: string,"security_id"?: string | null,"status"?: string,"symbol"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "security_requests_security_id_fkey"
       columns: ["security_id"]
 isOneToOne: false
       referencedRelation: "securities"
@@ -800,6 +840,26 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"admin_decide_security_request":
+{ Args: { "p_approve": boolean,"p_id": number,"p_note"?: string }; Returns: {
+              "created_at": string,
+"decided_at": string | null,
+"decided_by": string | null,
+"id": number,
+"note": string,
+"processed_at": string | null,
+"reason": string | null,
+"requested_by": string,
+"security_id": string | null,
+"status": string,
+"symbol": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "security_requests"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "admin_request_recompute":
 { Args: { "p_competition_id": string,"p_from": string,"p_reason": string }; Returns: {
               "competition_id": string,
@@ -849,6 +909,7 @@ isOneToOne: false
 "kind": Database["public"]['Enums']["security_kind"],
 "mic": string,
 "name": string,
+"source": string,
 "symbol": string
             }
                           SetofOptions: {
@@ -924,6 +985,31 @@ isOneToOne: false
 "next_closes":
 { Args: { "p_at"?: string }; Returns: {
               "close_time": string,"mic": string,"name": string,"next_close": string,"tz": string
+            }[]
+                           },
+"request_security":
+{ Args: { "p_note"?: string,"p_symbol": string }; Returns: {
+              "created_at": string,
+"decided_at": string | null,
+"decided_by": string | null,
+"id": number,
+"note": string,
+"processed_at": string | null,
+"reason": string | null,
+"requested_by": string,
+"security_id": string | null,
+"status": string,
+"symbol": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "security_requests"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"search_securities":
+{ Args: { "p_feed"?: string,"p_kind"?: string,"p_limit"?: number,"p_mic"?: string,"p_offset"?: number,"p_q"?: string,"p_tradable_kinds"?: (string)[] }; Returns: {
+              "currency": string,"eligible": boolean,"exchange_name": string,"id": string,"kind": string,"last_price": number,"market_cap_usd": number,"mic": string,"name": string,"price_at": string,"price_currency": string,"symbol": string,"total": number
             }[]
                            },
 "submit_initial_portfolio":

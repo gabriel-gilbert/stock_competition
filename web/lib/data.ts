@@ -206,10 +206,59 @@ export function feedFor(dataset: string) {
   return dataset === "SYNTHETIC" ? "SYNTHETIC" : dataset === "TEST" ? "TEST" : "YAHOO";
 }
 
-export const getSecurities = cache(async (dataset: string) => {
+export type Quote = { market_cap_usd: number | null; last_price: number | null; price_currency: string | null; price_at: string | null };
+export type SecurityRow = Security & { exchanges: { name: string } | null; security_quotes: Quote | null };
+
+const SECURITY_COLUMNS = "*, exchanges(name), security_quotes(market_cap_usd, last_price, price_currency, price_at)";
+
+/** Search the catalog (~30,000 securities) in the database, ranked: exact symbol first, then bigger
+ *  companies first, each company's home market before its second listings. One page at a time. */
+export const searchSecurities = cache(async (opts: {
+  dataset: string; q?: string; kind?: string; mic?: string; page?: number; pageSize?: number;
+  tradableOnly?: { kinds: string[] };
+}) => {
   const sb = await supabaseServer();
-  const { data } = await sb.from("securities").select("*, exchanges(name)").eq("feed", feedFor(dataset)).order("name");
-  return (data ?? []) as (Security & { exchanges: { name: string } | null })[];
+  const size = opts.pageSize ?? 25;
+  const page = Math.max(1, opts.page ?? 1);
+  const { data } = await sb.rpc("search_securities", {
+    p_q: (opts.q ?? "").slice(0, 60), p_feed: feedFor(opts.dataset), p_kind: opts.kind || undefined,
+    p_mic: opts.mic || undefined, p_tradable_kinds: opts.tradableOnly?.kinds, p_limit: size, p_offset: (page - 1) * size,
+  });
+  const rows: SecurityRow[] = (data ?? []).map((r) => ({
+    id: r.id, symbol: r.symbol, mic: r.mic, currency: r.currency, name: r.name, kind: r.kind as Security["kind"],
+    eligible: r.eligible, exchanges: r.exchange_name ? { name: r.exchange_name } : null,
+    security_quotes: r.last_price !== null || r.market_cap_usd !== null
+      ? { market_cap_usd: r.market_cap_usd, last_price: r.last_price, price_currency: r.price_currency, price_at: r.price_at }
+      : null,
+  }) as SecurityRow);
+  return { rows, total: Number(data?.[0]?.total ?? 0), page, pageSize: size };
+});
+
+/** Only the securities a page needs (e.g. the ones in a portfolio). */
+export const getSecuritiesByIds = cache(async (ids: string[]) => {
+  if (ids.length === 0) return new Map<string, SecurityRow>();
+  const sb = await supabaseServer();
+  const { data } = await sb.from("securities").select(SECURITY_COLUMNS).in("id", [...new Set(ids)]);
+  return new Map(((data ?? []) as unknown as SecurityRow[]).map((s) => [s.id, s]));
+});
+
+export const getExchanges = cache(async () => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("exchanges").select("mic, name").order("name");
+  return data ?? [];
+});
+
+export type SecurityRequest = { id: number; symbol: string; note: string; status: string; reason: string | null;
+  created_at: string; decided_at: string | null; processed_at: string | null; security_id: string | null; requested_by: string };
+
+/** A student's own requests (row-level security), or every request for an organizer. */
+export const getSecurityRequests = cache(async (mineOnly: boolean) => {
+  const sb = await supabaseServer();
+  const user = await getUser();
+  let q = sb.from("security_requests").select("*").order("created_at", { ascending: false }).limit(200);
+  if (mineOnly && user) q = q.eq("requested_by", user.id);
+  const { data } = await q;
+  return (data ?? []) as SecurityRequest[];
 });
 
 /** The latest close of each security (logged-in users only: data licensing). */
@@ -224,10 +273,7 @@ export const getLastCloses = cache(async (securityIds: string[]) => {
   return out;
 });
 
-export const getSecurityMap = cache(async (dataset: string) => {
-  const list = await getSecurities(dataset);
-  return new Map(list.map((s) => [s.id, s]));
-});
+
 
 // ---- organizers ----------------------------------------------------------------------------
 

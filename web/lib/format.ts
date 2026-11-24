@@ -142,3 +142,13 @@ export function until(target: string | Date, now: Date): string {
   const d = Math.round(h / 24);
   return `in ${d} days`;
 }
+
+/** Market caps: "$1.20B", "$345M", "$2.71T". */
+export function usdCompact(v: Num): string {
+  const n = toNumber(v);
+  if (n === null) return NA;
+  const a = Math.abs(n);
+  const [d, s] = a >= 1e12 ? [1e12, "T"] : a >= 1e9 ? [1e9, "B"] : a >= 1e6 ? [1e6, "M"] : [1, ""];
+  const x = a / d;
+  return (n < 0 ? MINUS : "") + "$" + (s ? x.toFixed(x >= 100 ? 0 : x >= 10 ? 1 : 2) : x.toFixed(0)) + s;
+}

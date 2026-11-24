@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
-import { COMP_COOKIE, getCurrent } from "@/lib/data";
+import { COMP_COOKIE, getCurrent, getSettings, searchSecurities } from "@/lib/data";
 import { plainError, plainReason } from "@/lib/errors";
 import { UPDOWN_COOKIE, parseUpDown } from "@/lib/updown";
 
@@ -259,4 +259,46 @@ export async function requestRecompute(_: ActionState, fd: FormData): Promise<Ac
   const sb = await supabaseServer();
   return adminRpc(() => sb.rpc("admin_request_recompute", { p_competition_id: str(fd, "competition"), p_from: from, p_reason: reason }),
     `Recalculation from ${from} requested. The next daily job will do it.`);
+}
+
+// ---- securities search and requests ---------------------------------------------------------
+
+export type SecurityOption = {
+  id: string; name: string; symbol: string; currency: string; mic: string; exchange: string;
+  lastPrice: number | null; priceCurrency: string | null; priceAt: string | null;
+};
+
+/** Up to 20 securities the student may BUY in the current competition, matching `q`. */
+export async function findSecurities(q: string): Promise<SecurityOption[]> {
+  const comp = await getCurrent();
+  if (!comp || q.trim().length < 1) return [];
+  const settings = await getSettings(comp.id);
+  const r = await searchSecurities({ dataset: comp.dataset, q, pageSize: 20,
+    tradableOnly: { kinds: (settings?.allowed_kinds ?? []) as string[] } });
+  return r.rows.map((s) => ({
+    id: s.id, name: s.name, symbol: s.symbol, currency: s.currency, mic: s.mic, exchange: s.exchanges?.name ?? s.mic,
+    lastPrice: s.security_quotes?.last_price ?? null, priceCurrency: s.security_quotes?.price_currency ?? null,
+    priceAt: s.security_quotes?.price_at ?? null,
+  }));
+}
+
+export async function requestSecurity(_: ActionState, fd: FormData): Promise<ActionState> {
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("request_security", { p_symbol: str(fd, "symbol"), p_note: str(fd, "note") });
+  revalidatePath("/securities");
+  if (error) return fail(plainError(error.message));
+  return done(`Request for ${data.symbol} sent. An organizer will review it; if approved it is added the next morning.`);
+}
+
+export async function decideSecurityRequest(fd: FormData) {
+  const sb = await supabaseServer();
+  const approve = str(fd, "decision") === "approve";
+  const { data, error } = await sb.rpc("admin_decide_security_request", {
+    p_id: Number(str(fd, "request")), p_approve: approve, p_note: str(fd, "note"),
+  });
+  revalidatePath("/admin", "layout");
+  const msg = error ? plainError(error.message)
+    : approve ? `${data.symbol} approved. The next morning's job checks it and adds it to the catalog.`
+      : `${data.symbol} rejected.`;
+  redirect(`/admin?tab=requests&${error ? "error" : "done"}=${encodeURIComponent(msg)}`);
 }

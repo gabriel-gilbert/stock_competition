@@ -73,3 +73,15 @@ describe("fee estimate (mirrors the engine: rounded up to the cent, capped)", ()
     expect(estimateFee(50000, { bps: 0, cap: 10 })).toBe(0);
   });
 });
+
+import { usdCompact } from "@/lib/format";
+
+describe("compact market caps", () => {
+  it("uses T, B and M with sensible precision", () => {
+    expect(usdCompact(2_710_000_000_000)).toBe("$2.71T");
+    expect(usdCompact(1_200_000_000)).toBe("$1.20B");
+    expect(usdCompact(345_000_000)).toBe("$345M");
+    expect(usdCompact(12_300_000_000)).toBe("$12.3B");
+    expect(usdCompact(null)).toBe("n/a");
+  });
+});

@@ -51,3 +51,16 @@ export async function optionValue(page: Page, select: string, text: string) {
   expect(v).toBeTruthy();
   return v!;
 }
+
+/** Type in the security search box and choose the option whose text matches. */
+export async function pickSecurity(page: Page, query: string, option: RegExp, input = "#security") {
+  await page.fill(input, query);
+  const opt = results(page).getByRole("option", { name: option }).first();
+  await expect(opt).toBeVisible({ timeout: 10_000 });
+  await opt.click();
+}
+
+/** The search box's result list (not the native <option>s of other selects on the page). */
+export function results(page: Page) {
+  return page.getByRole("listbox", { name: /results/ });
+}

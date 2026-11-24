@@ -68,7 +68,11 @@ def load_market(conn: psycopg.Connection, dataset: str = "REAL") -> MarketData:
     exchanges = [Exchange(r["mic"], r["name"], r["tz"], r["close_time"], early.get(r["mic"], {}))
                  for r in conn.execute("select * from public.exchanges")]
     securities = [Security(r["id"], r["symbol"], r["mic"], r["currency"], r["name"], SecurityKind(r["kind"]),
-                           r["eligible"]) for r in conn.execute("select * from public.securities")]
+                           r["eligible"]) for r in conn.execute(
+                      # Only what the engine can need: securities with prices or orders. The catalog's tens of
+                      # thousands of other securities are never valued or executed until someone orders them.
+                      "select * from public.securities s where exists (select 1 from public.prices p where p.security_id = s.id) "
+                      "or exists (select 1 from public.orders o where o.security_id = s.id)")]
     prices = [PriceBar(r["security_id"], r["date"], r["close"], r["adj_close"], r["source"], r["fetched_at"])
               for r in conn.execute("select * from public.prices order by security_id, date")]
     fx = [FxRate(r["currency"], r["date"], r["usd_per_unit"], r["source"])

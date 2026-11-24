@@ -1,7 +1,9 @@
 """What the scheduled GitHub Action runs every morning at 08:30 Beijing time (Tue-Sat):
 
-  1. fetch real market data (prices, dividends, splits, FX, risk-free rate)
-  2. run the daily valuation job for every competition (orders, dividends, NAV, stats, leaderboard)
+  1. securities catalog: add organizer-approved requests, refresh the list of every stock >= USD 1B and
+     every ETF with yesterday's price snapshot (a failure here never stops the valuation)
+  2. fetch real market data (prices, dividends, splits, FX, risk-free rate) for everything held or ordered
+  3. run the daily valuation job for every competition (orders, dividends, NAV, stats, leaderboard)
 
   python -m engine.db.daily
 Writes a short report (also to the GitHub Actions summary page when run there).
@@ -11,7 +13,7 @@ from __future__ import annotations
 import os
 import sys
 
-from . import jobs, market_update
+from . import catalog, jobs, market_update
 
 
 def main() -> int:
@@ -23,6 +25,10 @@ def main() -> int:
     now = datetime.now(UTC)
     lines = []
     with connect() as conn:
+        try:
+            lines.append(catalog.run(conn, "all", now))
+        except Exception as exc:  # the catalog is a convenience; valuation must still run
+            lines.append(f"**Catalog FAILED:** {exc}")
         report = market_update.run_update(conn, market_update.default_providers(), now=now)
         lines.append(f"**Market data:** {report.summary()}")
         lines += [f"- failed: {f}" for f in report.failures[:20]]

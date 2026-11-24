@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getCorporateEntries, getCurrent, getLatestNav, getNavSeries, getRecentNavs, getSecurityMap } from "@/lib/data";
+import { getCorporateEntries, getCurrent, getLatestNav, getNavSeries, getRecentNavs, getSecuritiesByIds } from "@/lib/data";
 import { day, pct, price, shares, usd } from "@/lib/format";
 import { Badge, Card, Change, Empty, Notice, PageHeader, Table, btn, td, tdr, th, thr } from "@/components/ui";
 
@@ -30,9 +30,10 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
     );
   }
   const { history } = await searchParams;
-  const [nav, navs, actions, secs, recent] = await Promise.all([
-    getLatestNav(me.id), getNavSeries(me.id), getCorporateEntries(me.id), getSecurityMap(comp.dataset), getRecentNavs(me.id),
+  const [nav, navs, actions, recent] = await Promise.all([
+    getLatestNav(me.id), getNavSeries(me.id), getCorporateEntries(me.id), getRecentNavs(me.id),
   ]);
+  const secs = await getSecuritiesByIds((nav?.holdings ?? []).map((h) => h.security_id));
   const before = new Map((recent[1]?.holdings ?? []).map((h) => [h.security_id, h]));
   /** Price change since the previous valuation, only when the share count didn't change (a split would fake a move). */
   const dayChange = (id: string, sharesNow: string, priceNow: string) => {

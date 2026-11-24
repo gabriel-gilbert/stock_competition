@@ -17,12 +17,14 @@ How the raw data is cleaned (never invented):
 from __future__ import annotations
 
 import math
+import re
 import time as _time
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Optional
 
+from ..calendar import UTC
 from ..models import ActionKind, CorporateAction, Exchange, PriceBar, Security, SecurityKind
 
 SOURCE = "YAHOO"
@@ -192,3 +194,111 @@ class YahooFxProvider:
             if v is not None and v > 0:
                 out.append(FxRate(currency, ts.date(), v, self.name))
         return out
+
+
+# ---------------------------------------------------------------------------------------------
+# Catalog: every stock (market cap >= USD 1B) and every ETF on the supported exchanges
+# ---------------------------------------------------------------------------------------------
+# Trading currency of each Yahoo exchange code, for the screener's loose pre-filter (Yahoo's market
+# cap is in the major unit of the quote currency, e.g. GBP for a GBp-quoted London stock).
+EXCHANGE_CURRENCY = {
+    "NMS": "USD", "NGM": "USD", "NCM": "USD", "NYQ": "USD", "PCX": "USD", "BTS": "USD",
+    "KSC": "KRW", "KOE": "KRW", "TAI": "TWD", "JPX": "JPY", "HKG": "HKD", "SHH": "CNY", "SHZ": "CNY",
+    "PAR": "EUR", "AMS": "EUR", "GER": "EUR", "LSE": "GBP", "EBS": "CHF", "ASX": "AUD",
+}
+LEVERAGED_CATEGORIES = [
+    "Trading--Leveraged Equity", "Trading--Inverse Equity", "Trading--Leveraged Debt", "Trading--Inverse Debt",
+    "Trading--Leveraged Commodities", "Trading--Inverse Commodities", "Trading--Miscellaneous",
+]
+# Name markers used where Yahoo has no category (e.g. most non-US ETFs). Only unambiguous ones:
+# "short" or "ultra" alone also describe ordinary short-term bond funds ("Ultra Short Municipal").
+LEVERAGED_NAME = re.compile(
+    r"(\b[2-5](\.\d)?x\b|-[1-5](\.\d)?x\b|\bx[2-5]\b|\bleveraged?\b|\binverse\b|\bbear\b|\bultrapro\b|"
+    r"\bultrashort\b|^proshares (ultra|short)\b|\bshort daily\b|\bdaily short\b)", re.I)
+
+
+@dataclass
+class CatalogRow:
+    symbol: str
+    exchange_code: str  # Yahoo code, e.g. "NMS"
+    quote_type: str  # "EQUITY" | "ETF"
+    currency: str  # as Yahoo reports it, e.g. "GBp"
+    name: str
+    market_cap: Optional[Decimal] = None  # major unit of `currency` (GBP for GBp)
+    price: Optional[Decimal] = None  # as quoted (pence for GBp)
+    price_time: Optional[datetime] = None
+    leveraged: bool = False
+
+
+class YahooCatalog:
+    """Lists securities with Yahoo's screener (yfinance.screen): 250 per request."""
+
+    PAGE = 250
+
+    def __init__(self, pause_seconds: float = 0.2) -> None:
+        self.pause = pause_seconds
+        self.requests = 0
+
+    def _screen(self, query, offset: int) -> dict:
+        import yfinance as yf
+
+        for attempt in range(3):
+            try:
+                self.requests += 1
+                return yf.screen(query, size=self.PAGE, offset=offset, sortField="ticker", sortAsc=True)
+            except Exception:
+                if attempt == 2:
+                    raise
+                _time.sleep(2 * (attempt + 1))
+        return {}
+
+    def _all(self, query) -> tuple[list[dict], int]:
+        out, offset, total = [], 0, None
+        while total is None or offset < total:
+            r = self._screen(query, offset)
+            quotes = r.get("quotes") or []
+            total = r.get("total") or 0
+            out += quotes
+            if not quotes:
+                break
+            offset += len(quotes)
+            _time.sleep(self.pause)
+        return out, total or 0
+
+    @staticmethod
+    def _row(q: dict, code: str, leveraged: bool = False) -> Optional[CatalogRow]:
+        sym = q.get("symbol") or ""
+        if not sym or sym.startswith("^"):
+            return None
+        ts = q.get("regularMarketTime")
+        name = q.get("longName") or q.get("shortName") or sym
+        return CatalogRow(
+            symbol=sym.upper(), exchange_code=q.get("exchange") or code, quote_type=q.get("quoteType") or "",
+            currency=q.get("currency") or "", name=name[:200],
+            market_cap=to_decimal(q.get("marketCap"), Decimal("1")) if q.get("marketCap") else None,
+            price=to_decimal(q.get("regularMarketPrice")),
+            price_time=datetime.fromtimestamp(ts, UTC) if isinstance(ts, (int, float)) else None,
+            leveraged=leveraged or bool(LEVERAGED_NAME.search(name)),
+        )
+
+    def stocks(self, code: str, min_local_cap: float) -> tuple[list[CatalogRow], int]:
+        """Stocks on one exchange with a market cap above a (loose) local-currency threshold."""
+        from yfinance import EquityQuery as Q
+
+        quotes, total = self._all(Q("and", [Q("eq", ["exchange", code]), Q("gt", ["intradaymarketcap", min_local_cap])]))
+        rows = [self._row(q, code) for q in quotes if q.get("quoteType") == "EQUITY"]
+        return [r for r in rows if r], total
+
+    def etfs(self, code: str) -> tuple[list[CatalogRow], int]:
+        """Every ETF on one exchange; leveraged/inverse ones flagged by Yahoo category or by name."""
+        from yfinance import ETFQuery as E
+
+        quotes, total = self._all(E("eq", ["exchange", code]))
+        lev: set[str] = set()
+        try:
+            lq, _ = self._all(E("and", [E("eq", ["exchange", code]), E("is-in", ["categoryname", *LEVERAGED_CATEGORIES])]))
+            lev = {q.get("symbol", "").upper() for q in lq}
+        except Exception:
+            pass  # category filter unavailable for this exchange: the name check still applies
+        rows = [self._row(q, code, (q.get("symbol") or "").upper() in lev) for q in quotes if q.get("quoteType") == "ETF"]
+        return [r for r in rows if r], total

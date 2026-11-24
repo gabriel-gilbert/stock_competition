@@ -1,16 +1,18 @@
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 import {
-  getAudit, getCurrent, getExceptions, getInvites, getJobRuns, getParticipants, getRecomputes, getSecurities,
+  getAudit, getCurrent, getExceptions, getInvites, getJobRuns, getParticipants, getRecomputes, getSecurityRequests,
+  searchSecurities,
   getSettings, getSettingsHistory, getWindows,
 } from "@/lib/data";
 import {
-  approveParticipant, createInvite, requestRecompute, resolveException, setEligibility, upsertWindow, updateSettings,
+  approveParticipant, createInvite, decideSecurityRequest, requestRecompute, resolveException, setEligibility, upsertWindow,
+  updateSettings,
 } from "@/lib/actions";
 import { beijing, day } from "@/lib/format";
 import { windowState } from "@/lib/windows";
 import { ActionForm, Submit } from "@/components/form";
-import { Badge, Card, Empty, Field, Notice, PageHeader, Table, cx, field, td, th } from "@/components/ui";
+import { Badge, Card, Empty, Field, Notice, PageHeader, Table, btn, cx, field, td, th } from "@/components/ui";
 
 export const metadata = { title: "Organizer" };
 
@@ -20,13 +22,16 @@ const TABS = [
   { id: "settings", label: "Settings" },
   { id: "windows", label: "Windows" },
   { id: "securities", label: "Securities" },
+  { id: "requests", label: "Requests" },
   { id: "issues", label: "Data issues" },
   { id: "jobs", label: "Job runs" },
   { id: "audit", label: "Audit log" },
   { id: "recompute", label: "Recalculate" },
 ];
 
-export default async function Admin({ searchParams }: { searchParams: Promise<{ tab?: string; done?: string; error?: string }> }) {
+export default async function Admin({ searchParams }: {
+  searchParams: Promise<{ tab?: string; done?: string; error?: string; q?: string; page?: string }>;
+}) {
   const comp = (await getCurrent())!;
   if (!comp.isAdmin) {
     return (
@@ -42,19 +47,22 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       </>
     );
   }
-  const { tab: t, done, error } = await searchParams;
+  const { tab: t, done, error, q, page } = await searchParams;
   const tab = TABS.find((x) => x.id === t)?.id ?? "participants";
   const [participants, exceptions, current] = await Promise.all([getParticipants(comp.id), getExceptions(comp.id), getSettings(comp.id)]);
   const tabs = current?.trading_mode === "CONTINUOUS" ? TABS.filter((x) => x.id !== "windows") : TABS;
   const pendingCount = participants.filter((p) => p.status === "PENDING").length;
+  const requests = await getSecurityRequests(false);
+  const pendingRequests = requests.filter((r) => r.status === "PENDING").length;
   const openIssues = exceptions.filter((e) => e.status === "OPEN").length;
 
   return (
     <>
       <PageHeader title="Organizer" sub={comp.name} />
-      {(pendingCount > 0 || openIssues > 0) && (
+      {(pendingCount > 0 || openIssues > 0 || pendingRequests > 0) && (
         <div className="mb-4 flex flex-wrap gap-2">
           {pendingCount > 0 && <Link href="/admin?tab=participants"><Badge tone="info">{pendingCount} waiting for approval</Badge></Link>}
+          {pendingRequests > 0 && <Link href="/admin?tab=requests"><Badge tone="info">{pendingRequests} security request{pendingRequests === 1 ? "" : "s"} to review</Badge></Link>}
           {openIssues > 0 && <Link href="/admin?tab=issues"><Badge tone="warn">{openIssues} open data issue{openIssues === 1 ? "" : "s"}</Badge></Link>}
         </div>
       )}
@@ -75,7 +83,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       {tab === "invites" && <Invites competitionId={comp.id} />}
       {tab === "settings" && <SettingsTab competitionId={comp.id} />}
       {tab === "windows" && <Windows competitionId={comp.id} />}
-      {tab === "securities" && <SecuritiesTab dataset={comp.dataset} />}
+      {tab === "securities" && <SecuritiesTab dataset={comp.dataset} q={q} page={Number(page) || 1} />}
+      {tab === "requests" && <Requests rows={requests} />}
       {tab === "issues" && <Issues rows={exceptions} />}
       {tab === "jobs" && <Jobs competitionId={comp.id} />}
       {tab === "audit" && <Audit competitionId={comp.id} />}
@@ -323,19 +332,28 @@ async function Windows({ competitionId }: { competitionId: string }) {
   );
 }
 
-async function SecuritiesTab({ dataset }: { dataset: string }) {
-  const list = await getSecurities(dataset);
+async function SecuritiesTab({ dataset, q, page }: { dataset: string; q?: string; page: number }) {
+  const r = await searchSecurities({ dataset, q, page, pageSize: 25 });
+  const pages = Math.max(1, Math.ceil(r.total / r.pageSize));
+  const link = (p: number) => `/admin?tab=securities&${new URLSearchParams({ ...(q && { q }), page: String(p) })}`;
   return (
-    <Card title={`Securities (${list.length})`}>
+    <Card title={`Securities (${r.total.toLocaleString("en-US")})`}>
       <p className="-mt-1 mb-3 text-sm text-muted">
-        New securities are added with the &ldquo;add-securities&rdquo; GitHub workflow. Here you can allow or block existing ones; this applies to every competition.
+        The catalog is refreshed every morning (every stock worth at least USD 1B and every ETF). Blocking stops new buys in
+        every competition; holders can still sell. The refresh never re-allows a blocked security.
       </p>
+      <form className="mb-3 flex gap-2" role="search">
+        <input type="hidden" name="tab" value="securities" />
+        <label htmlFor="admin-q" className="sr-only">Search</label>
+        <input id="admin-q" name="q" type="search" defaultValue={q} placeholder="Name or symbol" className={field.input} />
+        <button type="submit" className={btn.secondary}>Search</button>
+      </form>
       <Table>
         <thead><tr><th className={th}>Security</th><th className={th}>Exchange</th><th className={th + " text-right"}>Allowed</th></tr></thead>
         <tbody>
-          {list.map((s) => (
+          {r.rows.map((s) => (
             <tr key={s.id}>
-              <td className={td}><p className="font-semibold text-ink">{s.name}</p><p className="text-[13px] text-muted">{s.id}</p></td>
+              <td className={td}><p className="font-semibold text-ink">{s.name}</p><p className="text-[13px] text-muted">{s.symbol} · {s.kind.replace("_", " ").toLowerCase()}</p></td>
               <td className={td + " text-ink-2"}>{s.exchanges?.name ?? s.mic}</td>
               <td className={td + " text-right"}>
                 <ActionForm action={setEligibility} className="inline-flex flex-col items-end gap-2">
@@ -351,6 +369,52 @@ async function SecuritiesTab({ dataset }: { dataset: string }) {
           ))}
         </tbody>
       </Table>
+      {pages > 1 && (
+        <nav aria-label="Pages" className="mt-4 flex items-center justify-between gap-2 text-[13px]">
+          {page > 1 ? <Link href={link(page - 1)} className={btn.small}>Previous</Link> : <span />}
+          <span className="num text-muted">Page {page} of {pages.toLocaleString("en-US")}</span>
+          {page < pages ? <Link href={link(page + 1)} className={btn.small}>Next</Link> : <span />}
+        </nav>
+      )}
+    </Card>
+  );
+}
+
+function Requests({ rows }: { rows: Awaited<ReturnType<typeof getSecurityRequests>> }) {
+  const label: Record<string, string> = { PENDING: "To review", APPROVED: "Approved: added next morning", ADDED: "Added",
+    REJECTED: "Rejected", FAILED: "Could not be added" };
+  return (
+    <Card title="Security requests from students">
+      <p className="-mt-1 mb-3 text-sm text-muted">
+        Approve a request to add it: the next morning&apos;s job checks the symbol (supported exchange, stocks and ETFs only) and
+        adds it, even under USD 1B. The student sees your note.
+      </p>
+      {rows.length === 0 ? <Empty title="No requests yet" /> : (
+        <ul className="-mx-5 divide-y divide-line/70">
+          {rows.map((r) => (
+            <li key={r.id} className="grid gap-3 px-5 py-4 lg:grid-cols-[1fr_380px]">
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+                  {r.symbol}
+                  <Badge tone={r.status === "PENDING" ? "info" : r.status === "FAILED" || r.status === "REJECTED" ? "warn" : "neutral"}>{label[r.status] ?? r.status}</Badge>
+                </p>
+                <p className="mt-1 text-[13px] text-muted">
+                  Requested {beijing(r.created_at)}{r.note && ` · “${r.note}”`}{r.reason && ` · ${r.reason}`}
+                </p>
+              </div>
+              {r.status === "PENDING" && (
+                <form action={decideSecurityRequest} className="flex flex-wrap gap-2">
+                  <input type="hidden" name="request" value={r.id} />
+                  <label htmlFor={`req-note-${r.id}`} className="sr-only">Note to the student</label>
+                  <input id={`req-note-${r.id}`} name="note" placeholder="Note to the student (optional)" className={field.input + " min-w-0 flex-1"} />
+                  <button type="submit" name="decision" value="approve" className={btn.small}>Approve</button>
+                  <button type="submit" name="decision" value="reject" className={btn.small}>Reject</button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }

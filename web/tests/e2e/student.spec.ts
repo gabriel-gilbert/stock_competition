@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, optionValue, supabaseAs, trackErrors, switchCompetition } from "./helpers";
+import { login, pickSecurity, supabaseAs, trackErrors, switchCompetition } from "./helpers";
 
 const PAGES = ["/dashboard", "/portfolio", "/orders", "/leaderboard", "/leaderboard?board=risk", "/securities", "/schedule", "/rules", "/settings"];
 
@@ -78,7 +78,7 @@ test("practice window: buy is accepted, too-big buy is rejected with a reason, c
   await page.goto("/orders");
   await expect(page.getByText("Trading is open", { exact: true })).toBeVisible();
 
-  await page.selectOption("#security", await optionValue(page, "#security", "ARCX:SPY"));
+  await pickSecurity(page, "SPY", /SPY · NYSE Arca/);
   await page.fill("#amount", "10000");
   // before submitting: when it fills and what it costs (0.05%, max $10)
   await expect(page.getByTestId("fills-at")).toContainText(/Fills at the NYSE Arca \(ETFs\) close, \w{3} \d+ \w{3} \d{4}, \d\d:\d\d Beijing/);
@@ -89,7 +89,7 @@ test("practice window: buy is accepted, too-big buy is rejected with a reason, c
   await expect(row.getByText("Waiting for close")).toBeVisible();
   await expect(row.getByText(/Fills at the NYSE Arca \(ETFs\) close/)).toBeVisible();
 
-  await page.selectOption("#security", await optionValue(page, "#security", "XNAS:AAPL"));
+  await pickSecurity(page, "AAPL", /AAPL · Nasdaq/);
   await page.fill("#amount", "99999999");
   await page.click("button:has-text('Place buy order')");
   await expect(page.getByTestId("form-result")).toContainText(/Order rejected\. You have \$[\d,]+\.\d\d available, but your buys in this window would total \$100,009,999\.00\./);

@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { CalendarClock, CircleCheck } from "lucide-react";
 import {
-  getCash, getCurrent, getExpectedFills, getLastCloses, getNextCloses, getOrders, getPositions, getSecurities, getSettings,
-  getWindows,
+  getCash, getCurrent, getExpectedFills, getNextCloses, getOrders, getPositions, getSecuritiesByIds, getSettings, getWindows,
 } from "@/lib/data";
 import { beijing, day, price, shares, until, usd } from "@/lib/format";
 import { plainReason } from "@/lib/errors";
@@ -13,7 +12,7 @@ import { Card, Empty, Notice, OrderStatus, PageHeader, Table, btn, td, th } from
 
 export const metadata = { title: "Orders" };
 
-export default async function Orders({ searchParams }: { searchParams: Promise<{ error?: string; cancelled?: string }> }) {
+export default async function Orders({ searchParams }: { searchParams: Promise<{ error?: string; cancelled?: string; security?: string }> }) {
   const comp = (await getCurrent())!;
   const me = comp.participant;
   const sp = await searchParams;
@@ -26,11 +25,17 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
     );
   }
   const now = new Date();
-  const [settings, windows, orders, all, positions, cash] = await Promise.all([
-    getSettings(comp.id), getWindows(comp.id), getOrders(me.id), getSecurities(comp.dataset), getPositions(me.id), getCash(me.id),
+  const [settings, windows, orders, positions, cash] = await Promise.all([
+    getSettings(comp.id), getWindows(comp.id), getOrders(me.id), getPositions(me.id), getCash(me.id),
   ]);
-  const allowed = all.filter((s) => s.eligible && (settings?.allowed_kinds ?? []).includes(s.kind));
-  const byId = new Map(all.map((s) => [s.id, s]));
+  const byId = await getSecuritiesByIds([...positions.map((p) => p.security_id), ...(sp.security ? [sp.security] : [])]);
+  // "Buy" link from the Securities page: pre-select that security if it can be bought here
+  const pre = sp.security ? byId.get(sp.security) : undefined;
+  const initialBuy = pre && pre.eligible && (settings?.allowed_kinds ?? []).includes(pre.kind) ? {
+    id: pre.id, name: pre.name, symbol: pre.symbol, currency: pre.currency, mic: pre.mic, exchange: pre.exchanges?.name ?? pre.mic,
+    lastPrice: pre.security_quotes?.last_price ?? null, priceCurrency: pre.security_quotes?.price_currency ?? null,
+    priceAt: pre.security_quotes?.price_at ?? null,
+  } : null;
   const continuous = settings?.trading_mode === "CONTINUOUS";
   const window = continuous ? null : openWindow(windows, now);
   const next = continuous ? null : nextWindow(windows, now);
@@ -43,14 +48,10 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
   const reserving = continuous ? ["CONTINUOUS", "INITIAL"] : ["WINDOW"];
   const pendingBuys = orders.filter((o) => o.status === "ACCEPTED" && o.side === "BUY" && reserving.includes(o.kind))
     .reduce((s, o) => s + Number(o.amount_usd ?? 0), 0);
-  const [closes, nextCloses, fills] = await Promise.all([
-    getLastCloses(allowed.map((s) => s.id)),
+  const [nextCloses, fills] = await Promise.all([
     getNextCloses(),
     getExpectedFills(orders.map((o) => ({ id: o.id, status: o.status, submitted_at: o.submitted_at, mic: o.securities?.mic ?? "" }))),
   ]);
-  const options = allowed.map((s) => ({
-    id: s.id, name: s.name, currency: s.currency, exchange: s.exchanges?.name ?? s.mic, mic: s.mic, lastClose: closes.get(s.id)?.close,
-  }));
   const closeInfo = Object.fromEntries([...nextCloses.values()].map((c) => [c.mic, { name: c.name, next_close: c.next_close }]));
   const fee = { bps: Number(settings?.transaction_cost_bps ?? 0), cap: settings?.transaction_cost_cap_usd == null ? null : Number(settings.transaction_cost_cap_usd) };
   /** A pending order can be cancelled until its market's close (continuous) or until its window closes. */
@@ -89,7 +90,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
                   ? "Every order fills at its market's next official close."
                   : <>Closes {until(window!.closes_at, now)} · {beijing(window!.closes_at)}</>}
               </p>
-              <OrderForm securities={options} continuous={continuous} closes={closeInfo} fee={fee}
+              <OrderForm initialBuy={initialBuy} continuous={continuous} closes={closeInfo} fee={fee}
                 positions={positions.map((p) => ({ id: p.security_id, name: byId.get(p.security_id)?.name ?? p.security_id,
                   shares: Number(p.shares), mic: byId.get(p.security_id)?.mic ?? "" }))}
                 cash={Number(cash?.cash_usd ?? 0)} pendingBuys={pendingBuys} />
@@ -101,7 +102,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
                 {" "}{usd(settings!.starting_capital, { decimals: 0 })} starting capital.
                 {hasInitial && " You have already submitted orders; new ones are added to them, and you can cancel any below."}
               </p>
-              <InitialPortfolioForm securities={options} maxHoldings={settings!.max_holdings} capital={Number(settings!.starting_capital)} />
+              <InitialPortfolioForm maxHoldings={settings!.max_holdings} capital={Number(settings!.starting_capital)} />
             </Card>
           ) : (
             <Card>
