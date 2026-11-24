@@ -62,10 +62,15 @@ def main(argv=None) -> int:
                 print(m)
             print("Run `python -m engine.db.market_update` to download their price history.")
         elif args.cmd == "list":
+            # Securities added by hand or by request, plus any that have prices (held or ordered).
+            # The ~31,000-entry catalog is only counted: search it on the website.
             for r in conn.execute("select s.*, f.fetched_through from public.securities s left join public.price_fetch_status f "
-                                  "on f.security_id = s.id where s.id not like 'SYN:%%' order by s.id"):
+                                  "on f.security_id = s.id where s.feed = 'YAHOO' and (s.source <> 'CATALOG' "
+                                  "or f.fetched_through is not null) order by s.id"):
                 print(f"{'  ' if r['eligible'] else 'X '}{r['id']:<16} {r['symbol']:<12} {r['currency']} {r['kind']:<14} "
                       f"prices through {r['fetched_through']}  {r['name']}")
+            n = conn.execute("select count(*) as n from public.securities where source = 'CATALOG'").fetchone()["n"]
+            print(f"(+ {n} catalog securities: stocks >= USD 1B and ETFs; full price history once someone orders them)")
         else:
             with conn.transaction():
                 for sid in args.ids:
