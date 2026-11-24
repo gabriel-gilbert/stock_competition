@@ -25,9 +25,12 @@ On this Mac, in the project folder (Claude can run these with you):
 ```
 supabase login                         # opens the browser once
 supabase link --project-ref abcd1234   # the part before .supabase.co
-supabase db push                       # creates every table, rule and function from supabase/migrations/
+supabase db push --remote              # creates every table, rule and function from supabase/migrations/
+supabase migration list --remote       # check: every migration appears in both columns
 ```
 `db push` only applies migrations; it never deletes data. Run it again after future database changes.
+⚠️ Without `--remote`, this version of the Supabase CLI pushes to the **local** database on your Mac instead
+(it then just says "up to date").
 
 ## 3. 🔑 Put the website online (Vercel, free)
 1. Sign up at vercel.com with GitHub, **Add New → Project**, and import the `stock_competition` repository.
