@@ -22,7 +22,7 @@ jobs:
           docker run --rm -e PGURL="$DATABASE_URL" postgres:17 \
             sh -c 'pg_dump "$PGURL" --schema=public --no-owner --no-privileges' | gzip > "backup-$(date -u +%F).sql.gz"
           ls -lh backup-*.sql.gz | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: database-backup
           path: backup-*.sql.gz

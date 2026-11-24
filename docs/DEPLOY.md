@@ -1,0 +1,84 @@
+# Going online (milestone 5)
+
+Everything stays free: **Supabase** (database and logins), **Vercel** (website), **GitHub Actions** (daily jobs).
+Do the steps in order. Steps marked 🔑 need your own accounts, so only you can do them; Claude can do the rest
+once you have given it the values. Never paste passwords or keys into a GitHub issue, a commit or a chat with
+classmates.
+
+## 1. 🔑 Create the online database (Supabase, free)
+1. Sign up at supabase.com (GitHub login is easiest) and create a **new project**.
+   - Name: `emf-challenge`. Region: the one closest to most students (for example Tokyo or Singapore).
+   - Choose a strong **database password** and keep it in your password manager.
+2. In the project, note three things (Claude needs the first two, GitHub the third):
+   - **Project URL** (Project Settings → API), e.g. `https://abcd1234.supabase.co`
+   - **Anon / publishable key** (same page). This one is public by design: row-level security protects the data.
+   - **Connection string**: the **Connect** button → **Session pooler** (port 5432). Use the *pooler*, not the
+     "direct connection": GitHub's servers can't reach the direct address (IPv6 only on free projects).
+     Replace `[YOUR-PASSWORD]` with the database password.
+3. Authentication settings:
+   - **Email provider → turn off "Confirm email".** The free plan only sends a few emails per hour, which would
+     block 50 students signing up at once. Joining still needs an invite code **and** an organizer's approval.
+   - **Site URL**: set it to the website address from step 3 once you have it.
+
+## 2. Put the database structure online
+On this Mac, in the project folder (Claude can run these with you):
+```
+supabase login                         # opens the browser once
+supabase link --project-ref abcd1234   # the part before .supabase.co
+supabase db push                       # creates every table, rule and function from supabase/migrations/
+```
+`db push` only applies migrations; it never deletes data. Run it again after future database changes.
+
+## 3. 🔑 Put the website online (Vercel, free)
+1. Sign up at vercel.com with GitHub, **Add New → Project**, and import the `stock_competition` repository.
+2. **Root Directory: `web`**. Framework: Next.js (detected automatically).
+3. Environment variables (Production and Preview):
+   - `NEXT_PUBLIC_SUPABASE_URL` = the Project URL
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = the anon / publishable key
+
+   Never add the service-role / secret key to Vercel: the website doesn't need it.
+4. Deploy. Vercel gives an address like `emf-challenge.vercel.app`. Put it in Supabase's **Site URL** (step 1.3).
+
+## 4. 🔑 Let GitHub run the daily jobs
+GitHub → the repository → **Settings → Secrets and variables → Actions → New repository secret**:
+- Name `DATABASE_URL`, value: the Session pooler connection string from step 1.2.
+
+The schedules (`daily.yml`, `intraday.yml`, `backup.yml`) only run from the **main** branch, so they start after
+step 5.
+
+## 5. Merge into main (needs your explicit OK)
+The finished work is on `feature/trading-and-catalog` (it contains milestones 1–4 and everything after).
+Claude merges it into `main` only when you say so, then deletes the old branches.
+
+## 6. Fill the catalog and create the real competition
+1. GitHub → **Actions → "Daily market data and valuation" → Run workflow**. The first run lists about 31,000
+   stocks and ETFs (about 3 minutes). From then on it runs every morning at 08:30 Beijing time.
+2. Both organizers **sign up on the website** (so their emails exist).
+3. Create the competition (on this Mac, with `DATABASE_URL` set to the online connection string):
+   ```
+   python -m engine.db.setup_competition --dry-run \
+     --name "Fudan EMF Global Investment Challenge 2027" --slug emf-2027 \
+     --launch 2027-03-01 --end 2027-06-30 \
+     --admin you@example.com --admin other.organizer@example.com \
+     --invite EMF-2027 --uses 60
+   ```
+   Check the summary, then run the same command without `--dry-run`.
+   - The launch must be a Monday. The initial-portfolio deadline defaults to that Monday 07:00 Beijing time;
+     the initial portfolio fills at the previous Friday's close.
+   - Rules default to: trading any time, every order at its market's next close, fractional shares,
+     fee 0.05% capped at USD 10, max 10 holdings, USD 1,000,000 each. Organizer → Settings can change them
+     until the deadline (launch rules lock after it).
+4. Give students the website address and the invite code. Approve them in **Organizer → Participants**.
+
+## 7. Check that everything works
+- Log in, join, approve a test student, place a small order: the order page says when it will fill.
+- GitHub → Actions: the morning run and the runs after each market close show green ticks.
+- Organizer → **Job runs** and **Data issues** on the website show the same runs and any problems.
+
+## Good to know
+- **Free Supabase projects pause after a week without activity.** The daily job keeps it active once it runs
+  from main. If it ever pauses, "Restore" in the Supabase dashboard brings it back with all data.
+- **Backups:** `backup.yml` saves a copy of all competition data every week as a private GitHub artifact, kept for 90 days. Login accounts live in Supabase's separate `auth` area and are not in it; after a full restore, people would sign up again with the same emails.
+- **Size:** the catalog uses a few MB; prices are only stored for securities someone holds or ordered. Far below
+  the free 500 MB.
+- **Demo and practice competitions** are local only; they are not created online.

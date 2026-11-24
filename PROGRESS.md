@@ -2,6 +2,13 @@
 
 Newest entries first.
 
+## 2026-11-24 (later) · branch: feature/trading-and-catalog (milestone 5 prepared)
+- `docs/DEPLOY.md`: step-by-step guide to go online for free (Supabase project, `supabase db push`, Vercel with root `web`, the `DATABASE_URL` secret using the Session pooler, merge to main, first catalog run, creating the competition, checks).
+- `engine/db/setup_competition.py`: creates the REAL competition (name, dates, organizers by email, invite code, S&P 500 benchmark) with the agreed default rules; `--dry-run` first. 6 tests.
+- GitHub actions updated to v7 (GitHub is retiring the Node 20 versions). `securities list` no longer prints the whole catalog (the CI summary page has a 1 MB limit).
+- Tests: 244 Python, 24 unit, 18 browser; CI green.
+- Next: the user creates the Supabase project and Vercel import, adds the `DATABASE_URL` secret, and approves the merge into main.
+
 ## 2026-11-24 · branch: feature/trading-and-catalog
 - **Trading any time** replaces the monthly windows for new competitions (the demo keeps windows). Every order fills at the first official close of its market strictly after submission, with no cut-off, and appears about an hour later. Buys are a USD amount, sells a number of shares (fractional) or "sell all". Fee 0.05%, rounded up, capped at USD 10.
   - Cash rule: a buy may use pending sells whose market closes before or at the same close; sells go first at the same close; a short buy uses all available cash.

@@ -3,7 +3,7 @@
 ## Goal
 A secure, automated virtual stock trading competition for the Fudan University EMF program (working title: **Fudan EMF Global Investment Challenge**). Roughly 20–50 students each get USD 1,000,000 of virtual capital and trade real global stocks and ETFs at real closing prices: an initial portfolio at the previous Friday close, then trading at any time, each order filling at its market's next close (monthly windows remain available as a setting). The system calculates daily NAV, volatility, Sharpe ratios and three leaderboards automatically. Two student organizers administer it. Everything must be free: no paid services, only the AI agents we already have.
 
-Full brief: the organizers' plan, revised in the session of 2026-11-21. Calculation rules: `docs/CONVENTIONS.md`. Security model: `docs/SECURITY.md`. Data sources and checks: `docs/MARKET_DATA.md`.
+Full brief: the organizers' plan, revised in the session of 2026-11-21. Calculation rules: `docs/CONVENTIONS.md`. Security model: `docs/SECURITY.md`. Data sources and checks: `docs/MARKET_DATA.md`. Going online: `docs/DEPLOY.md`.
 
 ## Stack
 - **Engine (Python 3.13, standard library only)** in `engine/`: ledger, order execution, dividends/splits, FX, NAV, statistics, leaderboards. Exact `Decimal` math.
@@ -31,6 +31,7 @@ python -m engine.db.market_update --since 2025-12-01   # download real prices/FX
 python -m engine.db.daily   # what GitHub runs every morning: catalog + download + valuation of REAL competitions
 python -m engine.db.intraday   # what GitHub runs ~1 h after each market group closes: new closes + execution
 python -m engine.db.catalog refresh   # list every stock >= USD 1B and every ETF (~31,000, ~3 min, needs internet)
+python -m engine.db.setup_competition --dry-run --name ... --slug ... --launch YYYY-MM-DD --admin EMAIL --invite CODE   # create the REAL competition (see docs/DEPLOY.md)
 RUN_LIVE=1 pytest engine/tests/test_live_sources.py   # check the free data sources are reachable
 pytest                      # all tests (database tests are skipped if Supabase isn't running)
 cd web && npm install && npm run dev   # the website: http://localhost:3000
@@ -75,9 +76,9 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 - **Done:** Milestones 1–4 (engine, database and security, real market data, website). Since milestone 4:
   - **Trading any time** (`trading_mode = CONTINUOUS`, the default for new competitions): every order fills at its market's next official close and appears about an hour later. Fee 0.05%, at most USD 10. Fractional shares. The demo keeps monthly windows.
   - **Securities catalog**: every stock with a market cap of at least USD 1B and every ETF on the 17 supported exchanges (~31,000), refreshed every morning. Students search and trade them, and can request missing ones; an organizer approves.
-  - Tests: 238 Python (plus 11 live checks), 24 unit and 18 browser tests.
+  - Tests: 244 Python (plus 11 live checks), 24 unit and 18 browser tests.
 - **In progress:** nothing. Branch `feature/trading-and-catalog` (from `feature/web-app`, which comes from `feature/engine-core`). Nothing is merged into main.
-- **Next:** milestone 5: online Supabase + Vercel, the `DATABASE_URL` GitHub secret, merging to main so the schedules run. Then the Fudan/EMF logo file.
+- **Next:** milestone 5, prepared: `docs/DEPLOY.md` (step-by-step), `engine/db/setup_competition.py` (create the real competition), GitHub actions updated to v7. Waiting for the user's accounts: Supabase project, Vercel import, the `DATABASE_URL` secret, and approval to merge into main. Then the Fudan/EMF logo file.
 
 ## Decisions
 | Date | Decision | Why |
