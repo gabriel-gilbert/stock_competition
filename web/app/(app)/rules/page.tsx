@@ -12,7 +12,7 @@ export default async function Rules() {
   if (!s) return <PageHeader title="Rules" sub="The organizers have not published settings yet." />;
   const kinds = (s.allowed_kinds ?? []).map((k: string) => KIND[k] ?? k).join(", ");
   const visibility = s.holdings_visibility === "DELAYED"
-    ? `Classmates can see your holdings and trades once they are ${s.holdings_delay_days} days old, never in real time. The class portfolio (everyone added together) shows its return live and its holdings with the same delay.`
+    ? `Classmates can see your holdings and trades once they are ${s.holdings_delay_days} days old, never in real time. The class portfolio (everyone added together) shows its return live and its composition after ${s.class_delay_days} days.`
     : s.holdings_visibility === "PUBLIC" ? "Classmates can see your holdings."
     : s.holdings_visibility === "AFTER_WINDOW" ? "Classmates can see your holdings after each trading window closes."
       : "Classmates see your performance (value, return, risk, rank, number of holdings) but never your holdings.";
@@ -46,7 +46,7 @@ export default async function Rules() {
             : "Initial portfolios fill at the first market close after submission."}</>,
           <>After that, you trade once a month during a <strong>trading window</strong>. The Schedule page lists them.</>,
         ]),
-        <>An order fills at the <strong>first official market close after you submit it</strong>: one minute before the close counts, at or after the close it goes to the next trading day. You never type a price, so nobody can trade on a price they already know.</>,
+        <>An order fills at the <strong>first official market close after you submit it</strong>: one minute before the close counts, at or after the close it goes to the next trading day.</>,
         ...(continuous ? [
           <>The trade appears about an hour after that close. It converts to USD at the latest ECB rate already published at the close.</>,
           <>A buy can use the money from a pending sell if the sell&apos;s market closes first or at the same time (for example, sell Apple and buy NVIDIA at the same New York close). Otherwise only your current cash counts.</>,
@@ -84,7 +84,7 @@ export default async function Rules() {
 
   return (
     <>
-      <PageHeader title="Rules" sub={`Settings version ${s.version}. These rules are filled in from the live competition settings.`} />
+      <PageHeader title="Rules" />
       {!continuous && s.initial_price_mode === "PREVIOUS_FRIDAY_CLOSE" && (
         <div className="mb-4">
           <Notice title="A note on fairness">
@@ -93,17 +93,20 @@ export default async function Rules() {
           </Notice>
         </div>
       )}
-      <div className="grid gap-4 lg:grid-cols-2">
-        {sections.map((sec) => (
-          <Card key={sec.title} title={sec.title}>
-            <ul className="space-y-2.5 text-[15px] leading-relaxed text-ink-2">
-              {sec.items.map((it, i) => (
-                <li key={i} className="flex gap-3"><span aria-hidden className="mt-[0.6em] size-1.5 shrink-0 rounded-full bg-accent" />{it}</li>
-              ))}
-            </ul>
-          </Card>
-        ))}
-      </div>
+      <Card className="max-w-3xl">
+        <article className="divide-y divide-line/70">
+          {sections.map((sec, n) => (
+            <section key={sec.title} aria-labelledby={`rules-${n}`} className="py-6 first:pt-1 last:pb-1">
+              <h2 id={`rules-${n}`} className="text-lg font-bold tracking-tight text-ink">{sec.title}</h2>
+              <ul className="mt-3 space-y-2.5 text-[15px] leading-relaxed text-ink-2">
+                {sec.items.map((it, i) => (
+                  <li key={i} className="flex gap-3"><span aria-hidden className="mt-[0.6em] size-1.5 shrink-0 rounded-full bg-accent" /><span className="min-w-0">{it}</span></li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </article>
+      </Card>
     </>
   );
 }

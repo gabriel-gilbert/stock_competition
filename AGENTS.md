@@ -78,9 +78,9 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 - **Done:** Milestones 1–5. Online: Supabase `emf-challenge`, website https://stock-competition-nine.vercel.app/, GitHub jobs on main. Trial competition `trial-2026` running.
   - Trading any time, every order at its market's next close, no separate initial portfolio; fee 0.05% (max USD 10).
   - Catalog of ~31,000 securities; students request missing ones.
-  - Classmates' holdings and trades after 7 days; class portfolio (live return, delayed holdings).
+  - Classmates' holdings and trades after 14 days; class portfolio (live return, composition after 7 days).
   - 8 market benchmarks as unranked leaderboard rows and chart lines, chosen by each student.
-  - Tests: 260 Python (plus 11 live checks), 28 unit and 24 browser tests.
+  - Tests: 262 Python (plus 11 live checks), 28 unit and 25 browser tests.
 - **In progress:** the trial with one organizer and two players.
 - **Next:** the user changes the database password (letters and digits only) in Supabase, `.env` and the GitHub secret; the Fudan/EMF logo file.
 
@@ -137,3 +137,5 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 | 2026-11-25 | No separate initial portfolio with trading any time: trading starts launch Monday 00:00 Beijing, every order at the next close; benchmarks start at the launch-day close (`NEXT_CLOSE`) | User's request: everyone starts with the normal rule |
 | 2026-11-25 | Class portfolio holdings always shown with the delay, even if classmates' holdings are private | User's request; the class total is anonymous |
 | 2026-11-25 | These changes made directly on main | User's explicit instruction |
+| 2026-11-25 | Two delays: classmates' holdings and trades after 14 days (`holdings_delay_days`), class portfolio composition after 7 (`class_delay_days`) | User's request |
+| 2026-11-25 | The Rules page is one page with four sections (no boxes, no "settings version" line) | User's request |

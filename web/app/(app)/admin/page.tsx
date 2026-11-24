@@ -183,7 +183,7 @@ async function SettingsTab({ competitionId }: { competitionId: string }) {
     initial_price_mode: s.initial_price_mode, window_price_mode: s.window_price_mode,
     allow_historical_prices: s.allow_historical_prices, max_stale_days: s.max_stale_days, max_fill_delay_days: s.max_fill_delay_days,
     risk_penalty_lambda: s.risk_penalty_lambda, min_risk_observations: s.min_risk_observations, annualization_days: s.annualization_days,
-    allowed_kinds: s.allowed_kinds, holdings_visibility: s.holdings_visibility, holdings_delay_days: s.holdings_delay_days, leaderboard_public: s.leaderboard_public,
+    allowed_kinds: s.allowed_kinds, holdings_visibility: s.holdings_visibility, holdings_delay_days: s.holdings_delay_days, class_delay_days: s.class_delay_days, leaderboard_public: s.leaderboard_public,
   };
   const num = (name: keyof typeof original, label: string, hint?: string, step = "any") => (
     <Field label={label} htmlFor={name} hint={hint}>
@@ -253,7 +253,8 @@ async function SettingsTab({ competitionId }: { competitionId: string }) {
           <fieldset className="grid gap-4 sm:grid-cols-2">
             <legend className="mb-3 text-sm font-semibold text-ink">Scoring and privacy</legend>
             {num("risk_penalty_lambda", "Risk penalty λ")}
-            {num("holdings_delay_days", "Delay before classmates see holdings and trades (days)", "Used with \"After a delay\". 7 = one week.", "1")}
+            {num("holdings_delay_days", "Delay before classmates see holdings and trades (days)", "Used with \"After a delay\". 14 = two weeks.", "1")}
+            {num("class_delay_days", "Delay before the class portfolio's holdings are shown (days)", "Its return is always live. 7 = one week.", "1")}
             {num("min_risk_observations", "Daily returns before risk ranking", undefined, "1")}
             <Field label="Classmates can see holdings" htmlFor="holdings_visibility">
               <select id="holdings_visibility" name="holdings_visibility" defaultValue={s.holdings_visibility ?? ""} className={field.input}>

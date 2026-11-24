@@ -2,6 +2,12 @@
 
 Newest entries first.
 
+## 2026-11-25 (later) · branch: main (user's instruction)
+- Two delays: classmates' holdings and trades after 14 days, the class portfolio's composition after 7 (new setting `class_delay_days`, organizer field). Texts on Rules, Leaderboard and competitor pages follow them.
+- Rules page: one page with four sections; removed the "settings version" line and "You never type a price…". Fixed bullets with bold words being split into columns.
+- Class page: removed "The first holdings appear once a valuation is old enough."
+- Tests: 262 Python, 28 unit, 25 browser; deliberate-bug check (class composition on the 14-day delay) caught.
+
 ## 2026-11-25 · branch: main (user's instruction)
 - 8 market benchmarks (S&P 500, Nasdaq 100, MSCI World, CSI 300, Hang Seng, MSCI Emerging Markets, Euro Stoxx 50, ASX 200): unranked rows on the leaderboard, lines on the charts, "you vs each market" on the dashboard; students pick several at once. Engine supports several benchmarks; `python -m engine.db.benchmarks add` adds missing ones.
 - No separate initial portfolio with trading any time: trading starts on launch day, every order at the next close. Schedule, Orders, Dashboard, Rules and home page updated.

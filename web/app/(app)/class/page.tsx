@@ -23,7 +23,7 @@ export default async function ClassPage() {
     getCompetitionSeries(comp.id), getChosenBenchmarks(),
   ]);
   // The class total is anonymous, so its holdings are always shown, with the delay (none if PUBLIC).
-  const delay = settings?.holdings_visibility === "PUBLIC" ? 0 : settings?.holdings_delay_days ?? 7;
+  const delay = settings?.holdings_visibility === "PUBLIC" ? 0 : settings?.class_delay_days ?? 7;
   const note = delay > 0
     ? `The class holdings are shown ${delay} days later, so nobody can copy in real time. The return above is live.`
     : "The class holdings are shown as soon as they are valued.";
@@ -80,7 +80,7 @@ export default async function ClassPage() {
 
       <Card className="mt-4" title={holdings ? `Class portfolio holdings · as of ${day(holdings.as_of)} (${daysAgo(holdings.as_of)} days ago)` : "Class portfolio holdings"}>
         {!holdings ? (
-          <Empty title="Not visible yet">{note} The first holdings appear once a valuation is old enough.</Empty>
+          <Empty title="Not visible yet">{note}</Empty>
         ) : (
           <>
             <p className="-mt-1 mb-3 text-sm text-muted">{note}</p>
