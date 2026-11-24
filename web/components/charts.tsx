@@ -8,7 +8,10 @@ import { cx } from "@/components/ui";
 import { day, signedPct, signedUsd, usd } from "@/lib/format";
 
 export type Point = { date: string; value: number };
-export type Line = { id: string; name: string; points: Point[]; emphasis?: "me" | "bench" | "class" | "other" };
+export type Line = { id: string; name: string; points: Point[]; emphasis?: "me" | "bench" | "class" | "other"; colour?: string };
+export type BenchLine = { id: string; name: string; colour: string; points: Point[] };
+
+const resolve = (c: string) => (c.startsWith("var(") ? css(c.slice(4, -1), "#9ca3af") : c);
 
 function css(name: string, fallback: string) {
   if (typeof window === "undefined") return fallback;
@@ -72,16 +75,16 @@ function sliceRange<T extends { date: string }>(pts: T[], days: number) {
  * The dashboard's headline: portfolio value and change since launch, with the value history
  * underneath. Scrubbing the chart (hover, or drag on a phone) shows the value on that day.
  */
-export function PerformanceHero({ navs, bench, asOf, status }: {
+export function PerformanceHero({ navs, benches, asOf, status }: {
   navs: { date: string; nav: number; ret: number }[];
-  bench: Point[];
+  benches: BenchLine[];
   asOf: string | null;
   status: string | null;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const scheme = useScheme();
   const [range, setRange] = useState<(typeof RANGES)[number]["id"]>("All");
-  const [hover, setHover] = useState<{ date: string; nav: number; ret: number; bench?: number } | null>(null);
+  const [hover, setHover] = useState<{ date: string; nav: number; ret: number } | null>(null);
   const last = navs[navs.length - 1];
   const shown = useMemo(() => sliceRange(navs, RANGES.find((r) => r.id === range)!.days), [navs, range]);
 
@@ -94,26 +97,29 @@ export function PerformanceHero({ navs, bench, asOf, status }: {
       crosshairMarkerRadius: 4,
     });
     const first = shown[0].date;
-    const benchPts = bench.filter((b) => b.date >= first);
-    const bs: ISeriesApi<"Line"> = chart.addSeries(LineSeries, {
-      color: css("--chart-bench", "#9ca3af"), lineWidth: 2, lineStyle: LineStyle.Dashed, priceLineVisible: false,
-      lastValueVisible: false, crosshairMarkerVisible: false,
-    });
+    for (const b of benches) {
+      const bs: ISeriesApi<"Line"> = chart.addSeries(LineSeries, {
+        color: resolve(b.colour), lineWidth: 2, lineStyle: LineStyle.Dashed, priceLineVisible: false,
+        lastValueVisible: false, crosshairMarkerVisible: false,
+      });
+      bs.setData(b.points.filter((p) => p.date >= first).map((p) => ({ time: p.date as Time, value: p.value * 100 })));
+    }
     me.setData(shown.map((p) => ({ time: p.date as Time, value: p.ret * 100 })));
-    bs.setData(benchPts.map((p) => ({ time: p.date as Time, value: p.value * 100 })));
     chart.timeScale().fitContent();
     const byDate = new Map(shown.map((p) => [p.date, p]));
-    const benchBy = new Map(benchPts.map((p) => [p.date, p.value]));
     chart.subscribeCrosshairMove((param) => {
       const t = param.time as string | undefined;
-      const p = t ? byDate.get(t) : undefined;
-      setHover(p ? { ...p, bench: benchBy.get(p.date) } : null);
+      setHover((t && byDate.get(t)) || null);
     });
     return () => chart.remove();
-  }, [shown, bench, scheme]);
+  }, [shown, benches, scheme]);
 
   if (!last) return null;
-  const cur = hover ?? { ...last, bench: bench.find((b) => b.date === last.date)?.value };
+  const cur = hover ?? last;
+  const benchOn = benches.flatMap((b) => {
+    const v = b.points.find((p) => p.date === cur.date)?.value;
+    return v === undefined ? [] : [{ name: b.name, value: v }];
+  });
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
@@ -128,7 +134,7 @@ export function PerformanceHero({ navs, bench, asOf, status }: {
             </span>
             <span className="text-muted">
               {hover ? `on ${day(hover.date)}` : "since launch"}
-              {cur.bench !== undefined && <> · S&amp;P 500 {signedPct(cur.bench)}</>}
+              {benchOn.map((b) => <span key={b.name}> · {b.name} <span className="num">{signedPct(b.value)}</span></span>)}
             </span>
           </p>
         </div>
@@ -146,7 +152,9 @@ export function PerformanceHero({ navs, bench, asOf, status }: {
         aria-label={`Value history: ${signedPct(last.ret)} since launch${asOf ? `, as of ${day(asOf)}` : ""}`} />
       <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-muted">
         <span className="flex items-center gap-2"><i aria-hidden className={cx("h-0.5 w-4 rounded", last.ret >= 0 ? "bg-gain" : "bg-loss")} />You</span>
-        <span className="flex items-center gap-2"><i aria-hidden className="h-0 w-4 border-t-2 border-dashed border-[var(--chart-bench)]" />S&amp;P 500 benchmark</span>
+        {benches.map((b) => (
+          <span key={b.id} className="flex items-center gap-2"><i aria-hidden className="h-0 w-4 border-t-2 border-dashed" style={{ borderColor: b.colour }} />{b.name}</span>
+        ))}
         {asOf && <span className="ml-auto">Valued at the {day(asOf)} close{status === "PROVISIONAL" ? " · provisional" : ""}</span>}
       </div>
     </div>
@@ -163,8 +171,8 @@ export function ReturnsChart({ lines, height = 300 }: { lines: Line[]; height?: 
     let i = 0;
     return lines.map((l) => ({
       ...l,
-      colour: l.emphasis === "me" ? "var(--chart-me)" : l.emphasis === "bench" ? "var(--chart-bench)"
-        : l.emphasis === "class" ? "var(--ink-2)" : OTHER_COLOURS[i++ % OTHER_COLOURS.length],
+      colour: l.colour ?? (l.emphasis === "me" ? "var(--chart-me)" : l.emphasis === "bench" ? "var(--chart-bench)"
+        : l.emphasis === "class" ? "var(--ink-2)" : OTHER_COLOURS[i++ % OTHER_COLOURS.length]),
     }));
   }, [lines]);
 
@@ -172,7 +180,7 @@ export function ReturnsChart({ lines, height = 300 }: { lines: Line[]; height?: 
     if (!box.current) return;
     const chart = baseChart(box.current, height);
     const series = coloured.map((l) => {
-      const colour = l.colour.startsWith("var(") ? css(l.colour.slice(4, -1), "#888") : l.colour;
+      const colour = resolve(l.colour);
       const s = chart.addSeries(LineSeries, {
         color: colour, lineWidth: l.emphasis === "me" || l.emphasis === "class" ? 3 : 2,
         lineStyle: l.emphasis === "bench" ? LineStyle.Dashed : LineStyle.Solid,
@@ -210,14 +218,14 @@ export function ReturnsChart({ lines, height = 300 }: { lines: Line[]; height?: 
           coloured.map((l) => (
             <span key={l.id} className={cx("flex items-center gap-1.5", l.emphasis === "me" || l.emphasis === "class" ? "font-semibold text-ink" : "text-muted")}>
               {l.emphasis === "bench"
-                ? <i aria-hidden className="h-0 w-4 border-t-2 border-dashed" style={{ borderColor: "var(--chart-bench)" }} />
+                ? <i aria-hidden className="h-0 w-4 border-t-2 border-dashed" style={{ borderColor: l.colour }} />
                 : <i aria-hidden className="h-0.5 w-4 rounded" style={{ background: l.colour }} />}
               {l.name}
             </span>
           ))
         )}
       </div>
-      <div ref={box} style={{ height }} className="w-full touch-pan-y" role="img" aria-label="Return since launch for every participant and the S&P 500 benchmark" />
+      <div ref={box} style={{ height }} className="w-full touch-pan-y" role="img" aria-label={`Return since launch: ${lines.map((l) => l.name).join(", ")}`} />
     </div>
   );
 }

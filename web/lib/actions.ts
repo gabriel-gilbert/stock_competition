@@ -1,5 +1,6 @@
 "use server";
 
+import { BENCH_COOKIE, serializeBenchmarks } from "@/lib/benchmarks";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -73,6 +74,12 @@ export async function joinCompetition(_: ActionState, fd: FormData): Promise<Act
 
 export async function chooseCompetition(fd: FormData) {
   (await cookies()).set(COMP_COOKIE, str(fd, "competition"), { path: "/", maxAge: YEAR, sameSite: "lax" });
+  revalidatePath("/", "layout");
+}
+
+export async function chooseBenchmarks(fd: FormData) {
+  const names = fd.getAll("benchmark").map(String);
+  (await cookies()).set(BENCH_COOKIE, serializeBenchmarks(names), { path: "/", maxAge: YEAR, sameSite: "lax" });
   revalidatePath("/", "layout");
 }
 

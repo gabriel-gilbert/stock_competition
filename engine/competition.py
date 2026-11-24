@@ -14,7 +14,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Optional
+from typing import Iterable, Optional
 
 from .calendar import global_trading_days, require_utc
 from .corporate_actions import apply_corporate_actions
@@ -71,9 +71,9 @@ class Competition:
         self._seq = 0  # last order sequence number
         self._forced: set[tuple[str, date]] = set()
         self.inception = inception_date(settings)
-        self.benchmark_id: Optional[str] = None
+        self.benchmark_ids: set[str] = set()  # system participants holding an index ETF; never ranked
         if benchmark_security_id:
-            self.benchmark_id = BENCHMARK_ID
+            self.benchmark_ids = {BENCHMARK_ID}
             self._register(BENCHMARK_ID, "S&P 500 benchmark")
             self._submit(BENCHMARK_ID, OrderRequest(benchmark_security_id, OrderSide.BUY,
                                                     amount_usd=settings.starting_capital),
@@ -90,12 +90,12 @@ class Competition:
         ledger_entries: list[LedgerEntry],
         orders: list[Order],
         snapshots: dict[tuple[str, date], NavSnapshot],
-        benchmark_id: Optional[str] = None,
+        benchmark_ids: Iterable[str] | str | None = (),
     ) -> "Competition":
         """Rebuild a competition from stored records (used by the database job)."""
         comp = cls(settings, market, windows)
         comp.names = dict(names)
-        comp.benchmark_id = benchmark_id
+        comp.benchmark_ids = {benchmark_ids} if isinstance(benchmark_ids, str) else set(benchmark_ids or ())
         comp.ledger = Ledger(ledger_entries)
         comp.orders = {o.id: o for o in sorted(orders, key=lambda o: (o.seq, o.id))}
         comp._idempotency = {(o.participant_id, o.idempotency_key): o.id for o in orders if o.idempotency_key}
@@ -105,7 +105,7 @@ class Competition:
 
     # ---- participants ------------------------------------------------------------------------
     def register_participant(self, participant_id: str, name: str) -> None:
-        if participant_id == BENCHMARK_ID or participant_id == self.benchmark_id:
+        if participant_id == BENCHMARK_ID or participant_id in self.benchmark_ids:
             raise ValueError("reserved id")
         self._register(participant_id, name)
 
@@ -120,12 +120,17 @@ class Competition:
 
     @property
     def participants(self) -> list[str]:
-        return [p for p in self.names if p != self.benchmark_id]
+        return [p for p in self.names if p not in self.benchmark_ids]
+
+    @property
+    def benchmark_id(self) -> Optional[str]:
+        """The first benchmark (the demo has exactly one)."""
+        return next((p for p in self.names if p in self.benchmark_ids), None)
 
     # ---- orders ----------------------------------------------------------------------------
     def submit_order(self, participant_id: str, req: OrderRequest, now: datetime,
                      kind: Optional[OrderKind] = None) -> Order:
-        if participant_id not in self.names or participant_id == self.benchmark_id:
+        if participant_id not in self.names or participant_id in self.benchmark_ids:
             raise PermissionError("unknown participant")
         if kind is None:
             kind = OrderKind.CONTINUOUS if self.settings.trading_mode == TradingMode.CONTINUOUS else OrderKind.WINDOW
@@ -269,7 +274,7 @@ class Competition:
         stats = [self.stats(pid, d) for pid in self.participants]
         stats = [s for s in stats if s is not None]
         result.leaderboard = build_leaderboard(stats, self.names)
-        if self.benchmark_id in self.names:
+        if self.benchmark_id is not None:
             result.benchmark = self.stats(self.benchmark_id, d)
         self.exceptions += result.exceptions
         return result

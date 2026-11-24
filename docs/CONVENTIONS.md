@@ -15,15 +15,18 @@ This document describes how the engine (`engine/`) calculates everything. Organi
 - Exchange close times use each exchange's own time zone, so daylight-saving changes are handled automatically (see `engine/reference.py`).
 - A **global trading day** is Monday–Friday. Every participant gets one NAV per global trading day.
 
-## Initial portfolio (launch)
-- Students submit weights before the deadline. A weight times USD 1,000,000 gives the USD amount to invest.
+## Initial portfolio (launch) — monthly windows only
+- **Trading any time (the default) has no separate initial portfolio** (decided 2026-11-25): trading starts on the launch
+  Monday at 00:00 Beijing (`initial_deadline` = "trading starts"), and every order, from the first one, fills at its market's
+  next close. Orders before that are rejected (`TRADING_NOT_STARTED`).
+- With monthly windows, students submit weights before the deadline. A weight times USD 1,000,000 gives the USD amount to invest.
 - **Default (requested rule):** fill at the **previous Friday's official close**, with Friday FX rates. Everyone gets the same price.
   - ⚠️ **Fairness warning:** Friday's closes are already known at submission time. Students can react to weekend news (look-ahead). The admin page shows this warning.
   - Alternative setting `NEXT_CLOSE`: fill at the first close on or after launch Monday.
 - If a security has no close within 5 trading days before the reference Friday, the order is **rejected**. No price is ever invented.
 
 ## Trading any time (default for new competitions, `trading_mode = CONTINUOUS`)
-- Students can trade **at any moment** from the initial-portfolio deadline until the end of the competition.
+- Students can trade **at any moment** from the moment trading starts (launch day) until the end of the competition.
 - A **buy** is a USD amount (fractional shares). A **sell** is a number of shares (fractions allowed) or "sell all". Students never enter a price.
 - **Execution price:** the first official close of the security's exchange **strictly after** the order was submitted. One minute before the close counts; at or after the bell, the order fills at the next trading day's close. Weekends, holidays and early closes are respected.
 - The trade appears about **one hour after that close** (a run after each group of markets closes; see `docs/MARKET_DATA.md`).
@@ -71,9 +74,18 @@ This document describes how the engine (`engine/`) calculates everything. Organi
   - **Holdings:** each classmate's positions as of their latest valuation dated at least 7 days before today (Beijing calendar days).
   - **Trades:** a classmate's executed trades with a fill date at least 7 days ago. Pending or rejected orders are never shown.
   - Other options: never (`PRIVATE`), after each window closes (`AFTER_WINDOW`), always without delay (`PUBLIC`).
-- **Class portfolio** = every approved student's portfolio added together (the S&P 500 benchmark is not a student).
+- **Class portfolio** = every approved student's portfolio added together (benchmarks are not students).
   - **Return, live:** total value of all students ÷ (number of students × starting capital) − 1, on every valuation day. Everyone starts with the same capital, so this equals the return of one big combined portfolio.
-  - **Holdings:** the same delay as above, as of the latest valuation day that is old enough: per security, the summed USD value, its weight in the class total, and how many students hold it.
+  - **Holdings:** the same delay as above, as of the latest valuation day that is old enough: per security, the summed USD value, its weight in the class total, and how many students hold it. Always shown, even when each classmate's holdings are private (the class total is anonymous).
+
+## Market benchmarks
+- S&P 500 (SPY), Nasdaq 100 (QQQ), MSCI World (URTH), CSI 300 (510300.SS), Hang Seng (2800.HK), MSCI Emerging Markets (EEM),
+  Euro Stoxx 50 (FEZ), ASX 200 (STW.AX). Each is a system participant that puts the whole starting capital into its ETF,
+  with an initial order one second before trading starts, so all start from the same close (`NEXT_CLOSE`: launch-day close).
+- Valued and given statistics like a student, but **never ranked**: on the Return and Risk-adjusted leaderboards each chosen
+  benchmark is a row placed where its figure falls, without a rank number.
+- Students choose which benchmarks they see (several at once; default S&P 500 + Nasdaq 100), remembered in a cookie.
+- Add them to an existing competition: `python -m engine.db.benchmarks add --competition <slug>` (adds only missing ones).
 
 ## Statistics
 | Statistic | Formula |

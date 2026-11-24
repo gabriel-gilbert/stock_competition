@@ -238,5 +238,5 @@ def test_seeded_demo_matches_in_memory_demo():
     for (pid, d), snap in mem.snapshots.items():
         assert db_nav[(mem.names[pid], d)] == snap.nav
     mem_orders = sorted((mem.names[o.participant_id], o.security_id, o.side.value, o.status.value)
-                        for o in mem.orders.values() if o.participant_id != mem.benchmark_id)
+                        for o in mem.orders.values() if o.participant_id not in mem.benchmark_ids)
     assert db_orders == mem_orders

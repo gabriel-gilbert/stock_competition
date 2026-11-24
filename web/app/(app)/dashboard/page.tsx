@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUp, Clock } from "lucide-react";
 import {
-  getCompetitionSeries, getCurrent, getLatestNav, getLatestStats, getLeaderboard, getNavSeries, getOrders, getRecentNavs,
+  getChosenBenchmarks, getCompetitionSeries, getCurrent, getLatestNav, getLatestStats, getLeaderboard, getNavSeries, getOrders, getRecentNavs,
   getNextCloses, getSecuritiesByIds, getSettings, getWindows,
 } from "@/lib/data";
 import { beijing, beijingDate, day, integer, pct, ratio, shares, usd, until } from "@/lib/format";
 import { initialOpen, nextWindow, openWindow } from "@/lib/windows";
 import { PerformanceHero } from "@/components/charts";
+import { BenchmarkPicker } from "@/components/benchmark-picker";
+import { availableBenchmarks, chosenBenchLines } from "@/lib/benchmarks";
 import { Badge, Card, Change, Empty, Kpi, OrderStatus, PageHeader, btn } from "@/components/ui";
 
 export const metadata = { title: "Dashboard" };
@@ -15,8 +17,8 @@ export default async function Dashboard() {
   const comp = (await getCurrent())!;
   const now = new Date();
   const me = comp.participant;
-  const [settings, windows, board, series] = await Promise.all([
-    getSettings(comp.id), getWindows(comp.id), getLeaderboard(comp.id), getCompetitionSeries(comp.id),
+  const [settings, windows, board, series, chosen] = await Promise.all([
+    getSettings(comp.id), getWindows(comp.id), getLeaderboard(comp.id), getCompetitionSeries(comp.id), getChosenBenchmarks(),
   ]);
 
   if (!me || me.status !== "APPROVED") {
@@ -45,7 +47,7 @@ export default async function Dashboard() {
     const b = before.get(id);
     return b && Number(b.shares) === Number(sharesNow) && Number(b.price_local) > 0 ? Number(priceNow) / Number(b.price_local) - 1 : null;
   };
-  const bench = series.find((s) => s.isBenchmark);
+  const benches = chosenBenchLines(series, chosen);
   const mine = board.rows.find((r) => r.participant_id === me.id);
   const total = board.rows.length;
   const prevRank = board.previous.find((r) => r.participant_id === me.id)?.rank_return ?? null;
@@ -54,7 +56,9 @@ export default async function Dashboard() {
   const continuous = settings?.trading_mode === "CONTINUOUS";
   const open = continuous ? null : openWindow(windows, now);
   const next = continuous ? null : nextWindow(windows, now);
-  const initial = initialOpen(settings?.initial_deadline, now);
+  // Trading any time: no separate initial portfolio, trading simply starts at launch.
+  const initial = !continuous && initialOpen(settings?.initial_deadline, now);
+  const notStarted = continuous && !!settings?.initial_deadline && now < new Date(settings.initial_deadline);
   const endedOn = settings?.end_date && settings.end_date < now.toISOString().slice(0, 10) ? settings.end_date : null;
   // A few of the biggest markets, in the order they close next (Beijing time)
   const closes = continuous ? [...(await getNextCloses()).values()]
@@ -64,7 +68,13 @@ export default async function Dashboard() {
   const holdings = [...(nav?.holdings ?? [])].sort((a, b) => Number(b.value_usd) - Number(a.value_usd));
   const minObs = settings?.min_risk_observations ?? 63;
 
-  const tradeCta = continuous ? !initial && !endedOn : open || initial;
+  const tradeCta = continuous ? !notStarted && !endedOn : open || initial;
+  const myReturn = navs.length ? Number(navs[navs.length - 1].cumulative_return ?? 0) : null;
+  const lastDate = navs.length ? navs[navs.length - 1].date : null;
+  const versus = myReturn === null ? [] : benches.flatMap((b) => {
+    const p = b.points.find((x) => x.date === lastDate);
+    return p ? [{ name: b.name, colour: b.colour, diff: myReturn - p.value }] : [];
+  });
 
   return (
     <>
@@ -82,7 +92,7 @@ export default async function Dashboard() {
           {navs.length > 0 ? (
             <PerformanceHero
               navs={navs.map((p) => ({ date: p.date, nav: Number(p.nav), ret: Number(p.cumulative_return ?? 0) }))}
-              bench={(bench?.points ?? []).map((p) => ({ date: p.date, value: Number(p.cumulative_return ?? 0) }))}
+              benches={benches}
               asOf={nav?.date ?? null} status={nav?.status ?? null} />
           ) : (
             <Empty title="No valuation yet">
@@ -90,10 +100,25 @@ export default async function Dashboard() {
               the first trading day.
             </Empty>
           )}
+          <div className="mt-4 border-t border-line/70 pt-4">
+            <BenchmarkPicker available={availableBenchmarks(series)} chosen={chosen} />
+            {versus.length > 0 && (
+              <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]" aria-label="Your return compared with each benchmark">
+                {versus.map((v) => (
+                  <li key={v.name} className="flex items-center gap-1.5 text-ink-2">
+                    <i aria-hidden className="h-0 w-3 border-t-2 border-dashed" style={{ borderColor: v.colour }} />
+                    <span className="num font-semibold text-ink">{(Math.abs(v.diff) * 100).toFixed(2)} pts</span>
+                    {v.diff >= 0 ? "ahead of" : "behind"} {v.name}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </Card>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:flex lg:flex-col">
           <WindowCard open={open} next={next} initial={initial} deadline={settings?.initial_deadline ?? null} now={now}
+            startsAt={notStarted ? settings!.initial_deadline : null}
             closes={continuous && tradeCta ? closes.map((c) => ({ name: c.name, at: c.next_close })) : null}
             ended={settings?.end_date && settings.end_date < now.toISOString().slice(0, 10) ? settings.end_date : null} />
           <Link href="/leaderboard" className="group block rounded-[var(--radius-card)] bg-surface p-4 shadow-card ring-1 ring-line/60 transition-shadow duration-150 hover:shadow-pop sm:p-5 lg:flex-1">
@@ -164,7 +189,7 @@ export default async function Dashboard() {
 
         <Card title="Your orders" action={<Link href="/orders" className="text-sm font-medium text-accent hover:underline">All orders</Link>}>
           {orders.length === 0 ? (
-            <Empty title="No orders yet">{tradeCta ? "Trading is open: place your first order." : continuous ? "Trading opens after the initial portfolio deadline." : "Orders can be placed while a trading window is open."}</Empty>
+            <Empty title="No orders yet">{tradeCta ? "Trading is open: place your first order." : continuous ? "Trading opens on launch day." : "Orders can be placed while a trading window is open."}</Empty>
           ) : (
             <ul className="-mx-5 divide-y divide-line/70">
               {(pending.length ? pending : orders.slice(0, 4)).map((o) => (
@@ -194,12 +219,16 @@ function gap(higher: number | string, lower: number | string) {
   return `${(Math.abs(Number(higher) - Number(lower)) * 100).toFixed(2)} points`;
 }
 
-function WindowCard({ open, next, initial, deadline, now, ended, closes }: {
+function WindowCard({ open, next, initial, deadline, now, ended, closes, startsAt }: {
   open: { label: string; closes_at: string } | null;
   next: { label: string; opens_at: string; closes_at: string } | null;
   initial: boolean; deadline: string | null; now: Date; ended: string | null;
   closes: { name: string; at: string }[] | null;
+  startsAt: string | null;
 }) {
+  if (startsAt) {
+    return <Kpi label="Trading opens" value={beijingDate(startsAt)} sub={`${until(startsAt, now)} · ${beijing(startsAt)}. Orders fill at the next close.`} />;
+  }
   if (ended && !open) {
     return <Kpi label="Competition" value="Finished" sub={`The last valuation day was ${day(ended)}. Final rankings are on the leaderboard.`} />;
   }

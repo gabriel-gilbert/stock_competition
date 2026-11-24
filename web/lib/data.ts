@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { BENCH_COOKIE, benchName, inBenchOrder, parseBenchmarks } from "@/lib/benchmarks";
 import { cookies } from "next/headers";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { Database } from "@/lib/database.types";
@@ -406,3 +407,33 @@ export function visibilityNote(s: { holdings_visibility: string | null; holdings
     default: return null;
   }
 }
+
+// ---- market benchmarks (unranked rows and chart lines) ------------------------------------------
+
+/** The benchmarks this student chose to see (cookie), default S&P 500 + Nasdaq 100. */
+export async function getChosenBenchmarks() {
+  return parseBenchmarks((await cookies()).get(BENCH_COOKIE)?.value);
+}
+
+export type BenchRow = {
+  participant_id: string; name: string; nav: number; total_return: number; annual_volatility: number | null;
+  sharpe: number | null; risk_adjusted_score: number | null; n_observations: number;
+};
+
+/** Each benchmark's statistics on the leaderboard's date, in display order. */
+export const getBenchmarkRows = cache(async (competitionId: string, asOf: string | null) => {
+  if (!asOf) return [] as BenchRow[];
+  const sb = await supabaseServer();
+  const { data } = await sb.from("public_performance")
+    .select("participant_id, display_name, nav, cumulative_return, annual_volatility, sharpe, risk_adjusted_score, n_observations")
+    .eq("competition_id", competitionId).eq("is_benchmark", true).eq("as_of", asOf);
+  const rows = (data ?? []).map((r) => ({
+    participant_id: r.participant_id!, name: benchName(r.display_name), nav: Number(r.nav),
+    total_return: Number(r.cumulative_return ?? 0),
+    annual_volatility: r.annual_volatility === null ? null : Number(r.annual_volatility),
+    sharpe: r.sharpe === null ? null : Number(r.sharpe),
+    risk_adjusted_score: r.risk_adjusted_score === null ? null : Number(r.risk_adjusted_score),
+    n_observations: Number(r.n_observations ?? 0),
+  }));
+  return inBenchOrder(rows, (r) => r.name);
+});

@@ -15,9 +15,9 @@ export default async function Home() {
 
   const facts = [
     { title: "Real global markets", text: "Stocks and ETFs from the US, Europe and Asia, valued at their real official closing prices every morning." },
-    { title: `${usd(settings?.starting_capital ?? 1000000, { decimals: 0 })} each`, text: `An initial portfolio, then one trading window a month. Up to ${settings?.max_holdings ?? 10} holdings, no short selling.` },
+    { title: `${usd(settings?.starting_capital ?? 1000000, { decimals: 0 })} each`, text: `${settings?.trading_mode === "WINDOWS" ? "An initial portfolio, then one trading window a month" : "Trade at any time from launch day"}. Up to ${settings?.max_holdings ?? 10} holdings, no short selling.` },
     { title: "Fair by design", text: "You never type a price: every order fills at the first market close after you submit it." },
-    { title: "Three leaderboards", text: "Total return, a risk-adjusted score, and the two combined. Classmates see your performance, never your holdings." },
+    { title: "Three leaderboards", text: "Total return, a risk-adjusted score, and the two combined, with market benchmarks to beat." },
   ];
 
   return (
@@ -56,7 +56,9 @@ export default async function Home() {
               <CalendarClock aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
               {settings ? (
                 <span>
-                  Initial portfolio due <strong className="font-semibold text-ink">{beijing(settings.initial_deadline)}</strong>, launch {day(settings.launch_date)}.{" "}
+                  {settings.trading_mode === "CONTINUOUS"
+                    ? <>Launch {day(settings.launch_date)}: trading opens <strong className="font-semibold text-ink">{beijing(settings.initial_deadline)}</strong>, every order at the next close.{" "}</>
+                    : <>Initial portfolio due <strong className="font-semibold text-ink">{beijing(settings.initial_deadline)}</strong>, launch {day(settings.launch_date)}.{" "}</>}
                   {open ? <>Trading window open until {beijing(open.closes_at)}.</> : next ? <>Next trading window: {beijing(next.opens_at)}.</> : null}
                 </span>
               ) : (

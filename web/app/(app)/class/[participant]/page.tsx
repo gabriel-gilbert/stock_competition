@@ -2,9 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import {
-  getClassmateHoldings, getClassmateTrades, getCompetitionSeries, getCurrent, getLeaderboard, getSecuritiesByIds,
-  getSettings, visibilityNote,
+  getChosenBenchmarks, getClassmateHoldings, getClassmateTrades, getCompetitionSeries, getCurrent, getLeaderboard,
+  getSecuritiesByIds, getSettings, visibilityNote,
 } from "@/lib/data";
+import { chosenBenchLines } from "@/lib/benchmarks";
 import { day, pct, price, ratio, shares, usd } from "@/lib/format";
 import { ReturnsChart, type Line } from "@/components/charts";
 import { Badge, Card, Change, Empty, Kpi, Notice, PageHeader, Table, td, tdr, th, thr } from "@/components/ui";
@@ -14,7 +15,8 @@ export const metadata = { title: "Classmate" };
 export default async function Classmate({ params }: { params: Promise<{ participant: string }> }) {
   const { participant } = await params;
   const comp = (await getCurrent())!;
-  const [settings, lb, series] = await Promise.all([getSettings(comp.id), getLeaderboard(comp.id), getCompetitionSeries(comp.id)]);
+  const [settings, lb, series, chosen] = await Promise.all([getSettings(comp.id), getLeaderboard(comp.id), getCompetitionSeries(comp.id),
+    getChosenBenchmarks()]);
   const row = lb.rows.find((r) => r.participant_id === participant);
   const line = series.find((s) => s.id === participant && !s.isBenchmark);
   if (!row && !line) notFound();
@@ -27,10 +29,9 @@ export default async function Classmate({ params }: { params: Promise<{ particip
   const p = portfolio[0];
   const secs = await getSecuritiesByIds([...(p?.holdings ?? []).map((h) => h.security_id), ...trades.map((t) => t.security_id)]);
   const holdings = [...(p?.holdings ?? [])].sort((a, b) => Number(b.value_usd) - Number(a.value_usd));
-  const bench = series.find((s) => s.isBenchmark);
   const lines: Line[] = [
     ...(line ? [{ id: line.id, name, emphasis: "me" as const, points: line.points.map((x) => ({ date: x.date, value: Number(x.cumulative_return ?? 0) })) }] : []),
-    ...(bench ? [{ id: bench.id, name: "S&P 500", emphasis: "bench" as const, points: bench.points.map((x) => ({ date: x.date, value: Number(x.cumulative_return ?? 0) })) }] : []),
+    ...chosenBenchLines(series, chosen),
   ];
 
   return (

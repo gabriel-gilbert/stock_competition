@@ -1,10 +1,11 @@
 import Link from "next/link";
 import {
-  getClassHoldings, getClassPerformance, getCompetitionSeries, getCurrent, getLeaderboard, getSettings, visibilityNote,
+  getChosenBenchmarks, getClassHoldings, getClassPerformance, getCompetitionSeries, getCurrent, getLeaderboard, getSettings,
 } from "@/lib/data";
+import { chosenBenchLines } from "@/lib/benchmarks";
 import { day, pct, usd } from "@/lib/format";
 import { ReturnsChart, type Line } from "@/components/charts";
-import { Card, Change, Empty, Notice, PageHeader, Table, td, tdr, th, thr } from "@/components/ui";
+import { Card, Change, Empty, PageHeader, Table, td, tdr, th, thr } from "@/components/ui";
 
 export const metadata = { title: "Class" };
 
@@ -17,19 +18,22 @@ function daysAgo(d: string) {
 
 export default async function ClassPage() {
   const comp = (await getCurrent())!;
-  const [settings, perf, holdings, lb, series] = await Promise.all([
+  const [settings, perf, holdings, lb, series, chosen] = await Promise.all([
     getSettings(comp.id), getClassPerformance(comp.id), getClassHoldings(comp.id), getLeaderboard(comp.id),
-    getCompetitionSeries(comp.id),
+    getCompetitionSeries(comp.id), getChosenBenchmarks(),
   ]);
-  const note = visibilityNote(settings);
+  // The class total is anonymous, so its holdings are always shown, with the delay (none if PUBLIC).
+  const delay = settings?.holdings_visibility === "PUBLIC" ? 0 : settings?.holdings_delay_days ?? 7;
+  const note = delay > 0
+    ? `The class holdings are shown ${delay} days later, so nobody can copy in real time. The return above is live.`
+    : "The class holdings are shown as soon as they are valued.";
   const last = perf[perf.length - 1];
   const meId = comp.participant?.id;
-  const bench = series.find((s) => s.isBenchmark);
   const mine = series.find((s) => s.id === meId);
   const lines: Line[] = [
     { id: "class", name: "Class portfolio", emphasis: "class", points: perf.map((p) => ({ date: p.date, value: Number(p.cumulative_return) })) },
     ...(mine ? [{ id: mine.id, name: "You", emphasis: "me" as const, points: mine.points.map((p) => ({ date: p.date, value: Number(p.cumulative_return ?? 0) })) }] : []),
-    ...(bench ? [{ id: bench.id, name: "S&P 500", emphasis: "bench" as const, points: bench.points.map((p) => ({ date: p.date, value: Number(p.cumulative_return ?? 0) })) }] : []),
+    ...chosenBenchLines(series, chosen),
   ];
   const ranked = [...lb.rows].sort((a, b) => a.rank_return - b.rank_return);
 
@@ -75,9 +79,7 @@ export default async function ClassPage() {
       </div>
 
       <Card className="mt-4" title={holdings ? `Class portfolio holdings · as of ${day(holdings.as_of)} (${daysAgo(holdings.as_of)} days ago)` : "Class portfolio holdings"}>
-        {!note ? (
-          <Notice>In this competition, holdings are private: only the class return is shown.</Notice>
-        ) : !holdings ? (
+        {!holdings ? (
           <Empty title="Not visible yet">{note} The first holdings appear once a valuation is old enough.</Empty>
         ) : (
           <>

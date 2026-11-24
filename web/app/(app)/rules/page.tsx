@@ -36,13 +36,16 @@ export default async function Rules() {
     {
       title: "When you can trade",
       items: [
-        <>Submit your initial portfolio before <strong>{beijing(s.initial_deadline)}</strong>. The competition launches on {day(s.launch_date)}.</>,
-        <>{s.initial_price_mode === "PREVIOUS_FRIDAY_CLOSE"
-          ? "Initial portfolios fill at the close of the Friday before launch."
-          : "Initial portfolios fill at the first market close after submission."}</>,
-        continuous
-          ? <>After that, you can <strong>trade at any time</strong> until the end of the competition.</>
-          : <>After that, you trade once a month during a <strong>trading window</strong>. The Schedule page lists them.</>,
+        ...(continuous ? [
+          <>The competition launches on {day(s.launch_date)}. From <strong>{beijing(s.initial_deadline)}</strong> you can <strong>trade at any time</strong> until the end.</>,
+          <>There is no separate initial portfolio: from your first order on, every order fills at its market&apos;s next close.</>,
+        ] : [
+          <>Submit your initial portfolio before <strong>{beijing(s.initial_deadline)}</strong>. The competition launches on {day(s.launch_date)}.</>,
+          <>{s.initial_price_mode === "PREVIOUS_FRIDAY_CLOSE"
+            ? "Initial portfolios fill at the close of the Friday before launch."
+            : "Initial portfolios fill at the first market close after submission."}</>,
+          <>After that, you trade once a month during a <strong>trading window</strong>. The Schedule page lists them.</>,
+        ]),
         <>An order fills at the <strong>first official market close after you submit it</strong>: one minute before the close counts, at or after the close it goes to the next trading day. You never type a price, so nobody can trade on a price they already know.</>,
         ...(continuous ? [
           <>The trade appears about an hour after that close. It converts to USD at the latest ECB rate already published at the close.</>,
@@ -82,7 +85,7 @@ export default async function Rules() {
   return (
     <>
       <PageHeader title="Rules" sub={`Settings version ${s.version}. These rules are filled in from the live competition settings.`} />
-      {s.initial_price_mode === "PREVIOUS_FRIDAY_CLOSE" && (
+      {!continuous && s.initial_price_mode === "PREVIOUS_FRIDAY_CLOSE" && (
         <div className="mb-4">
           <Notice title="A note on fairness">
             Initial portfolios use the previous Friday&apos;s close, which is already known when you submit. The organizers chose this

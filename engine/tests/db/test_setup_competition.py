@@ -1,5 +1,5 @@
 """Creating a real competition for the organizers (engine/db/setup_competition.py)."""
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -29,14 +29,38 @@ def test_creates_a_real_competition_with_the_agreed_default_rules(conn):
     s = conn.execute("select * from public.current_settings where competition_id = %s", [comp["id"]]).fetchone()
     assert (s["trading_mode"], s["fractional_shares"], float(s["transaction_cost_bps"]), float(s["transaction_cost_cap_usd"]),
             s["initial_price_mode"], s["max_holdings"], float(s["starting_capital"])) == \
-           ("CONTINUOUS", True, 5.0, 10.0, "PREVIOUS_FRIDAY_CLOSE", 10, 1_000_000.0)
-    assert str(s["initial_deadline"]) .startswith("2027-02-28 23:00")  # Monday 1 March 07:00 Beijing
+           ("CONTINUOUS", True, 5.0, 10.0, "NEXT_CLOSE", 10, 1_000_000.0)
+    assert str(s["initial_deadline"]).startswith("2027-02-28 16:00")  # trading starts Monday 1 March 00:00 Beijing
     assert conn.execute("select count(*) as n from public.competition_admins where competition_id = %s",
                         [comp["id"]]).fetchone()["n"] == 2
     assert conn.execute("select max_uses from public.invite_codes where code = 'ZZ-JOIN-2027'").fetchone()["max_uses"] == 60
-    bench = conn.execute("select * from public.participants where competition_id = %s and is_benchmark", [comp["id"]]).fetchone()
-    order = conn.execute("select * from public.orders where participant_id = %s", [bench["id"]]).fetchone()
-    assert order["status"] == "ACCEPTED" and order["kind"] == "INITIAL" and order["security_id"].endswith(":SPY")
+    benches = conn.execute("select p.display_name, o.* from public.participants p join public.orders o on o.participant_id = p.id "
+                           "where p.competition_id = %s and p.is_benchmark order by p.display_name", [comp["id"]]).fetchall()
+    assert len(benches) == 8
+    by = {b["display_name"]: b for b in benches}
+    assert by["S&P 500 benchmark"]["security_id"].endswith(":SPY") and by["Nasdaq 100 benchmark"]["security_id"].endswith(":QQQ")
+    for b in benches:  # all start together: one second before trading starts, whole capital
+        assert b["status"] == "ACCEPTED" and b["kind"] == "INITIAL" and float(b["amount_usd"]) == 1_000_000.0
+        assert b["submitted_at"] == s["initial_deadline"] - timedelta(seconds=1)
+
+
+def test_adding_benchmarks_twice_adds_nothing_and_only_adds_the_missing_ones(conn):
+    from engine.db.benchmarks import add_benchmarks
+    from engine.tests.helpers import make_settings
+
+    from .conftest import create_competition
+
+    cid, _ = create_competition(conn, make_settings())
+    first = add_benchmarks(conn, cid, only=["S&P 500", "Nasdaq 100"], resolver=FakeResolver())
+    assert [x.split(":")[0] for x in first if "added" in x] == ["S&P 500", "Nasdaq 100"]
+    log = add_benchmarks(conn, cid, resolver=FakeResolver())
+    assert sum(x.endswith("already there") for x in log) == 2
+    assert sum(": added (" in x for x in log) == 6
+    assert all(x.endswith("already there") for x in add_benchmarks(conn, cid, resolver=FakeResolver()))
+    assert conn.execute("select count(*) as n from public.participants where competition_id = %s and is_benchmark",
+                        [cid]).fetchone()["n"] == 8
+    with pytest.raises(SystemExit, match="Unknown benchmark"):
+        add_benchmarks(conn, cid, only=["Dow Jones"])
 
 
 @pytest.mark.parametrize("kw,msg", [

@@ -114,3 +114,14 @@ def test_outsiders_and_visitors_get_nothing(conn, klass, fn):
         rows(conn, klass["outsider"], f"select * from public.{fn}", [klass["cid"]])
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         rows(conn, None, f"select * from public.{fn}", [klass["cid"]])
+
+
+def test_the_class_portfolio_is_shown_with_the_delay_even_when_classmates_are_private(conn, klass):
+    set_visibility(conn, klass["cid"], "PRIVATE")
+    with as_user(conn, klass["bob_uid"]):
+        h = conn.execute("select public.class_holdings(%s) as h", [klass["cid"]]).fetchone()["h"]
+    assert h["as_of"] == str(klass["old"])  # 10 days old: shown; the 6-day-old valuation is not
+    set_visibility(conn, klass["cid"], "PUBLIC")
+    with as_user(conn, klass["bob_uid"]):
+        h = conn.execute("select public.class_holdings(%s) as h", [klass["cid"]]).fetchone()["h"]
+    assert h["as_of"] == str(klass["recent"])

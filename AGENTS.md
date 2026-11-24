@@ -70,15 +70,19 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 - Every new rule needs a test that shows the opposite case too: the "never undo an organizer block" check first passed because the test never re-listed the blocked security.
 - Exchange rates are part of determinism: a rule like "the day's rate" gives different answers depending on when the job runs. Use "the rate already published at that moment".
 - Same company, several listings: Yahoo reports different market caps per listing. Rank by company (same name) and prefer the home market, not by raw market cap.
+- A Postgres row variable `is not null` is true only when EVERY field is filled (a null `end_date` made it false). Test one key field instead, e.g. `v_set.trading_mode = ...`.
+- Changing a column default can silently change seeds that relied on it: the demo seed lost its "previous Friday" rule and the parity test caught it. Seeds pass every rule explicitly.
 - With tens of thousands of securities, never load them all: the website searches page by page, and the valuation job loads only securities with prices or orders.
 
 ## Current state
-- **Done:** Milestones 1–4 (engine, database and security, real market data, website). Since milestone 4:
-  - **Trading any time** (`trading_mode = CONTINUOUS`, the default for new competitions): every order fills at its market's next official close and appears about an hour later. Fee 0.05%, at most USD 10. Fractional shares. The demo keeps monthly windows.
-  - **Securities catalog**: every stock with a market cap of at least USD 1B and every ETF on the 17 supported exchanges (~31,000), refreshed every morning. Students search and trade them, and can request missing ones; an organizer approves.
-  - Tests: 253 Python (plus 11 live checks), 24 unit and 21 browser tests.
-- **In progress:** nothing. Branch `feature/trading-and-catalog` (from `feature/web-app`, which comes from `feature/engine-core`). Nothing is merged into main.
-- **Next:** milestone 5, prepared: `docs/DEPLOY.md` (step-by-step), `engine/db/setup_competition.py` (create the real competition), GitHub actions updated to v7. Waiting for the user's accounts: Supabase project, Vercel import, the `DATABASE_URL` secret, and approval to merge into main. Then the Fudan/EMF logo file.
+- **Done:** Milestones 1–5. Online: Supabase `emf-challenge`, website https://stock-competition-nine.vercel.app/, GitHub jobs on main. Trial competition `trial-2026` running.
+  - Trading any time, every order at its market's next close, no separate initial portfolio; fee 0.05% (max USD 10).
+  - Catalog of ~31,000 securities; students request missing ones.
+  - Classmates' holdings and trades after 7 days; class portfolio (live return, delayed holdings).
+  - 8 market benchmarks as unranked leaderboard rows and chart lines, chosen by each student.
+  - Tests: 260 Python (plus 11 live checks), 28 unit and 24 browser tests.
+- **In progress:** the trial with one organizer and two players.
+- **Next:** the user changes the database password (letters and digits only) in Supabase, `.env` and the GitHub secret; the Fudan/EMF logo file.
 
 ## Decisions
 | Date | Decision | Why |
@@ -129,3 +133,7 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 | 2026-11-25 | Classmates' holdings and trades visible after 7 days (`holdings_visibility = DELAYED`, `holdings_delay_days = 7`, the new default) | User's request: learn from each other without copying in real time |
 | 2026-11-25 | Class portfolio = all students' portfolios added together; return live, holdings with the same delay; computed in SQL from stored valuations | User's choice; a display figure like the leaderboard views |
 | 2026-11-25 | Clicking a competitor on the leaderboard opens their page (live performance, delayed holdings and trades) | User's request |
+| 2026-11-25 | 8 market benchmarks (S&P 500, Nasdaq 100, MSCI World, CSI 300, Hang Seng, MSCI EM, Euro Stoxx 50, ASX 200), each an ETF-holding system participant: unranked rows + chart lines, several chosen at once (cookie, default S&P 500 + Nasdaq 100) | User's request: see who beats each market |
+| 2026-11-25 | No separate initial portfolio with trading any time: trading starts launch Monday 00:00 Beijing, every order at the next close; benchmarks start at the launch-day close (`NEXT_CLOSE`) | User's request: everyone starts with the normal rule |
+| 2026-11-25 | Class portfolio holdings always shown with the delay, even if classmates' holdings are private | User's request; the class total is anonymous |
+| 2026-11-25 | These changes made directly on main | User's explicit instruction |

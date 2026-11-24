@@ -39,9 +39,11 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
   const continuous = settings?.trading_mode === "CONTINUOUS";
   const window = continuous ? null : openWindow(windows, now);
   const next = continuous ? null : nextWindow(windows, now);
-  const initial = initialOpen(settings?.initial_deadline, now);
+  // Trading any time has no separate initial portfolio: trading simply starts at launch.
+  const initial = !continuous && initialOpen(settings?.initial_deadline, now);
+  const notStarted = continuous && !!settings?.initial_deadline && now < new Date(settings.initial_deadline);
   const ended = settings?.end_date && settings.end_date < now.toISOString().slice(0, 10) ? settings.end_date : null;
-  const tradingOpen = continuous ? !initial && !ended : !!window;
+  const tradingOpen = continuous ? !notStarted && !ended : !!window;
   const hasInitial = orders.some((o) => o.kind === "INITIAL" && o.status !== "REJECTED" && o.status !== "CANCELLED");
   // Cash already reserved by pending buys (same rule as the database: continuous trading also counts
   // initial-portfolio buys still waiting for their price).
@@ -73,7 +75,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
 
   return (
     <>
-      <PageHeader title="Orders" sub="Orders fill at the first market close after you submit them. All times are Beijing time." />
+      <PageHeader title="Orders" sub="Orders fill at the first market close after you submit them. The trade will appear about an hour after that close. All times are Beijing time." />
 
       <div className="mb-4 space-y-3">
         {sp.error && <Notice tone="warn">{sp.error}</Notice>}
@@ -85,11 +87,9 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
           {tradingOpen ? (
             <Card title={<span className="flex items-center gap-2"><CircleCheck aria-hidden className="size-[18px] text-accent" />
               {continuous ? "Trading is open" : `Window ${window!.label} is open`}</span>}>
-              <p className="-mt-1 mb-4 text-sm text-muted">
-                {continuous
-                  ? "Every order fills at its market's next official close."
-                  : <>Closes {until(window!.closes_at, now)} · {beijing(window!.closes_at)}</>}
-              </p>
+              {!continuous && (
+                <p className="-mt-1 mb-4 text-sm text-muted">Closes {until(window!.closes_at, now)} · {beijing(window!.closes_at)}</p>
+              )}
               <OrderForm initialBuy={initialBuy} continuous={continuous} closes={closeInfo} fee={fee}
                 positions={positions.map((p) => ({ id: p.security_id, name: byId.get(p.security_id)?.name ?? p.security_id,
                   shares: Number(p.shares), mic: byId.get(p.security_id)?.mic ?? "" }))}
@@ -108,9 +108,10 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
             <Card>
               <div className="flex flex-col items-center px-2 py-8 text-center">
                 <span className="mb-3 grid size-11 place-items-center rounded-full bg-accent-soft"><CalendarClock aria-hidden className="size-5 text-accent" /></span>
-                <p className="text-[15px] font-semibold text-ink">{ended ? "The competition has finished" : continuous ? "Trading opens after the initial deadline" : "Trading is closed"}</p>
+                <p className="text-[15px] font-semibold text-ink">{ended ? "The competition has finished" : continuous ? `Trading opens on ${day(settings!.launch_date)}` : "Trading is closed"}</p>
                 <p className="mt-1.5 max-w-sm text-sm text-muted">
-                  {ended ? <>The last valuation day was {day(ended)}. Your order history stays available below.</> : next
+                  {ended ? <>The last valuation day was {day(ended)}. Your order history stays available below.</> : notStarted
+                    ? <>From {beijing(settings!.initial_deadline)} on, every order fills at its market&apos;s next close.</> : next
                     ? <>The next window, {next.label}, opens {until(next.opens_at, now)}: {beijing(next.opens_at, { weekday: true })}.</>
                     : "No upcoming window is scheduled yet. The organizers announce each monthly window in advance."}
                 </p>

@@ -4,7 +4,8 @@
   python -m engine.db.seed_practice    # needs internet: downloads real prices from Yahoo/ECB/Treasury
 
 Why: the demo competition is finished history (Jan-Apr 2026), so nobody can place an order in it.
-Here the demo students already hold real stocks bought at the close before a recent Monday launch.
+Here the demo students already hold real stocks: their first orders were placed on the launch Monday
+morning and filled at that day's closes, like any order (there is no separate initial portfolio).
 It uses the default rules of a new competition: trading any time, every order at its market's
 next close, fractional shares, 0.05% fee capped at USD 10. Click "Buy" on the website, then run
 `python -m engine.db.intraday` about an hour after that market's close and watch the order execute.
@@ -13,7 +14,6 @@ It refuses to run against anything but a local database.
 """
 from __future__ import annotations
 
-import json
 import sys
 from datetime import UTC, datetime, timedelta
 
@@ -23,6 +23,7 @@ from ..calendar import SHANGHAI
 from .connection import connect, database_url, is_local
 from .jobs import previous_trading_day, run_job
 from .market_update import default_providers, run_update
+from .benchmarks import add_benchmarks
 from .securities import add
 from .seed_demo import acting_as
 
@@ -30,7 +31,7 @@ SLUG = "practice"
 NAME = "Practice competition (real prices, local only)"
 INVITE_CODE = "PRACTICE-LOCAL"
 SYMBOLS = ["AAPL", "MSFT", "NVDA", "SPY", "VEA", "005930.KS", "MC.PA", "7203.T", "2330.TW"]
-# Each demo student's initial portfolio (symbol, weight)
+# Each demo student's first buys on launch morning (symbol, share of the starting capital)
 PORTFOLIOS = {
     "alice": [("AAPL", "0.30"), ("NVDA", "0.30"), ("SPY", "0.30")],
     "ben": [("MSFT", "0.25"), ("005930.KS", "0.25"), ("MC.PA", "0.25"), ("VEA", "0.20")],
@@ -63,12 +64,12 @@ def seed(conn: psycopg.Connection, now: datetime | None = None) -> str:
     launch = today - timedelta(days=today.weekday() + 21)        # the Monday three weeks ago
 
     # 2. the competition: launched three weeks ago, default rules (continuous trading)
-    deadline = datetime.combine(launch, datetime.min.time(), SHANGHAI).replace(hour=7)
+    deadline = datetime.combine(launch, datetime.min.time(), SHANGHAI)   # trading starts Monday 00:00 Beijing
     with conn.transaction():
         cid = str(conn.execute("insert into public.competitions (slug, name, dataset) values (%s,%s,'REAL') returning id",
                                [SLUG, NAME]).fetchone()["id"])
-        conn.execute("insert into public.competition_settings (competition_id, version, launch_date, initial_deadline) "
-                     "values (%s, 1, %s, %s)", [cid, launch, deadline])
+        conn.execute("insert into public.competition_settings (competition_id, version, launch_date, initial_deadline, "
+                     "initial_price_mode) values (%s, 1, %s, %s, 'NEXT_CLOSE')", [cid, launch, deadline])
         for h in ("admin1", "admin2"):
             conn.execute("insert into public.competition_admins (competition_id, user_id) values (%s,%s)", [cid, users[h]])
 
@@ -81,25 +82,18 @@ def seed(conn: psycopg.Connection, now: datetime | None = None) -> str:
         with acting_as(conn, users["admin1"]):
             conn.execute("select public.admin_approve_participant(%s)", [pid])
 
-    # 4. S&P 500 benchmark participant, holding SPY from launch
-    with conn.transaction():
-        bid = str(conn.execute(
-            "insert into public.participants (competition_id, display_name, status, is_benchmark, approved_at) "
-            "values (%s, 'S&P 500 benchmark', 'APPROVED', true, now()) returning id", [cid]).fetchone()["id"])
-        conn.execute("insert into public.ledger_entries (participant_id, kind, ref, effective_date, effective_at, "
-                     "cash_delta_usd, note) select %s, 'INITIAL_CAPITAL', 'capital', private.inception_date(s), "
-                     "private.capital_timestamp(private.inception_date(s)), s.starting_capital, 'starting capital' "
-                     "from public.competition_settings s where s.competition_id = %s order by version desc limit 1", [bid, cid])
-        conn.execute("insert into public.orders (competition_id, participant_id, security_id, side, kind, amount_usd, "
-                     "status, submitted_at) values (%s,%s,%s,'BUY','INITIAL',1000000,'ACCEPTED',%s)",
-                     [cid, bid, ids["SPY"], deadline - timedelta(seconds=1)])
+    # 4. the market benchmarks (S&P 500, Nasdaq 100, ...), each holding its index ETF from launch day
+    for line in add_benchmarks(conn, cid, resolver=YahooProvider()):
+        print(" ", line)
 
-    # 5. initial portfolios, submitted on the Saturday evening before launch
-    submitted = deadline - timedelta(days=1, hours=11)
+    # 5. first orders, placed on launch morning (09:00 Beijing): normal orders at each market's next close
+    submitted = deadline + timedelta(hours=9)
     for h, alloc in PORTFOLIOS.items():
-        payload = json.dumps([{"security_id": ids[s], "weight": w} for s, w in alloc if s in ids])
         with acting_as(conn, users[h]):
-            conn.execute("select * from private.submit_initial_portfolio_at(%s, %s::jsonb, %s)", [cid, payload, submitted])
+            for s, w in alloc:
+                if s in ids:
+                    conn.execute("select private.submit_order_at(%s::uuid, %s::text, 'BUY', %s::numeric, null::numeric, false, null::text, 'CONTINUOUS', %s::timestamptz)",
+                                 [cid, ids[s], round(1_000_000 * float(w), 2), submitted])
 
     # 6. real prices for everything held or ordered (only those are downloaded), then value every
     #    trading day since launch, like the morning job does
@@ -107,7 +101,7 @@ def seed(conn: psycopg.Connection, now: datetime | None = None) -> str:
     report = run_update(conn, default_providers(), now=now, since=launch - timedelta(days=14))
     print(" ", report.summary())
     last = previous_trading_day(now)
-    d = launch - timedelta(days=3)                                 # the Friday before launch (fills)
+    d = launch
     while d <= last:
         if d.weekday() < 5:
             run_job(conn, cid, d, now)

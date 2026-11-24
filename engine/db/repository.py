@@ -129,7 +129,7 @@ def load_competition(conn: psycopg.Connection, competition_id: str) -> Loaded:
                          "and (status = 'APPROVED' or is_benchmark) order by joined_at, id",
                          [competition_id]).fetchall()
     names = {str(r["id"]): r["display_name"] for r in parts}
-    benchmark = next((str(r["id"]) for r in parts if r["is_benchmark"]), None)
+    benchmarks = [str(r["id"]) for r in parts if r["is_benchmark"]]
     pids = list(names)
 
     entries = [LedgerEntry(str(r["participant_id"]), EntryKind(r["kind"]), r["ref"], r["effective_date"],
@@ -151,7 +151,7 @@ def load_competition(conn: psycopg.Connection, competition_id: str) -> Loaded:
             [_holding_from_json(h) for h in r["holdings"]], r["status"],
             [_problem_from_json(p, pid) for p in r["problems"]])
 
-    comp = Competition.restore(settings, market, windows, names, entries, orders, snapshots, benchmark)
+    comp = Competition.restore(settings, market, windows, names, entries, orders, snapshots, benchmarks)
     return Loaded(
         competition_id=competition_id,
         comp=comp,

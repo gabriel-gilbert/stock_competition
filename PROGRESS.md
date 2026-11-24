@@ -2,6 +2,12 @@
 
 Newest entries first.
 
+## 2026-11-25 · branch: main (user's instruction)
+- 8 market benchmarks (S&P 500, Nasdaq 100, MSCI World, CSI 300, Hang Seng, MSCI Emerging Markets, Euro Stoxx 50, ASX 200): unranked rows on the leaderboard, lines on the charts, "you vs each market" on the dashboard; students pick several at once. Engine supports several benchmarks; `python -m engine.db.benchmarks add` adds missing ones.
+- No separate initial portfolio with trading any time: trading starts on launch day, every order at the next close. Schedule, Orders, Dashboard, Rules and home page updated.
+- Text clean-up on Orders, Leaderboard and Class; the class portfolio's holdings are always shown with the 7-day delay.
+- Tests: 260 Python, 28 unit, 24 browser; deliberate-bug checks (benchmark ranked again, initial orders let through) both caught.
+
 ## 2026-11-25 · branch: feature/class-view (from fix/connection-url)
 - Online: the Supabase project is set up (all migrations pushed, catalog filled by the first GitHub run), the website is live on Vercel, the `DATABASE_URL` secret works, and main holds everything. A trial competition (`trial-2026`, invite code `TRIAL-2026`) was created online with `setup_competition`.
 - Fix: the database address is now read with the driver's own parser and errors never echo it (a password with special characters made Python print part of it once).

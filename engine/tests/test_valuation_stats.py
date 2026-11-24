@@ -188,3 +188,27 @@ def test_demo_competition_end_to_end():
     # the demo can never be mistaken for real data
     assert all(b.source == "SYNTHETIC" for sid in c.market.securities for b in c.market.bars(sid))
     assert all(sid.startswith("SYN:") for sid in c.market.securities)
+
+
+# ---------------- several benchmarks ------------------------------------------------------------
+def test_several_benchmarks_are_valued_but_never_ranked():
+    from engine.models import OrderKind
+
+    m = flat_market(overrides={"US:ETF": {FEB2: "110"}, "US:BBB": {FEB2: "90"}})
+    c = started(m, participants=("p1", "p2"))
+    for bid, sid in (("bench-spy", "US:ETF"), ("bench-qqq", "US:BBB")):
+        c._register(bid, bid)  # noqa: SLF001 (what the database job restores)
+        c.benchmark_ids.add(bid)
+        c._submit(bid, OrderRequest(sid, OrderSide.BUY, amount_usd=D("1000000")), OrderKind.INITIAL, SAT,  # noqa: SLF001
+                  actor="system")
+    r = run_through(c, FEB2)
+    assert sorted(c.participants) == ["p1", "p2"]
+    assert {row.participant_id for row in r.leaderboard} == {"p1", "p2"}
+    assert len(r.leaderboard) == 2  # the benchmarks take no place in the ranking
+    assert c.snapshots[("bench-spy", FEB2)].nav == D("1100000")
+    assert c.snapshots[("bench-qqq", FEB2)].nav == D("900000")
+    try:
+        c.submit_order("bench-qqq", OrderRequest("US:AAA", OrderSide.BUY, amount_usd=D("1")), IN_WINDOW)
+        raise AssertionError("a benchmark must not trade")
+    except PermissionError:
+        pass

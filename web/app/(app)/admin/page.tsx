@@ -196,7 +196,7 @@ async function SettingsTab({ competitionId }: { competitionId: string }) {
         <ActionForm action={updateSettings} className="space-y-6" resultFirst>
           <input type="hidden" name="competition" value={competitionId} />
           <input type="hidden" name="__original" value={JSON.stringify(original)} />
-          {s.initial_price_mode === "PREVIOUS_FRIDAY_CLOSE" && (
+          {s.trading_mode !== "CONTINUOUS" && s.initial_price_mode === "PREVIOUS_FRIDAY_CLOSE" && (
             <Notice tone="warn" title="Fairness warning">
               Initial portfolios fill at the previous Friday close, which students already know when they submit. Safer: fill at the next close.
             </Notice>
@@ -209,7 +209,7 @@ async function SettingsTab({ competitionId }: { competitionId: string }) {
             <Field label="Launch date (a Monday)" htmlFor="launch_date">
               <input id="launch_date" name="launch_date" type="date" defaultValue={s.launch_date ?? ""} className={field.input} />
             </Field>
-            <Field label="Initial deadline (Beijing time)" htmlFor="initial_deadline">
+            <Field label={s.trading_mode === "CONTINUOUS" ? "Trading starts (Beijing time)" : "Initial deadline (Beijing time)"} htmlFor="initial_deadline">
               <input id="initial_deadline" name="initial_deadline" type="datetime-local" defaultValue={toLocalInput(s.initial_deadline)} className={field.input} />
             </Field>
             {num("starting_capital", "Starting capital (USD)")}
@@ -219,7 +219,7 @@ async function SettingsTab({ competitionId }: { competitionId: string }) {
                 <option value="WINDOWS">Monthly trading windows</option>
               </select>
             </Field>
-            <Field label="Initial portfolio price" htmlFor="initial_price_mode">
+            <Field label={s.trading_mode === "CONTINUOUS" ? "Benchmarks start at" : "Initial portfolio price"} htmlFor="initial_price_mode">
               <select id="initial_price_mode" name="initial_price_mode" defaultValue={s.initial_price_mode ?? ""} className={field.input}>
                 <option value="PREVIOUS_FRIDAY_CLOSE">Previous Friday close</option>
                 <option value="NEXT_CLOSE">Next close after submission (safer)</option>

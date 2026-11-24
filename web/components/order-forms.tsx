@@ -113,10 +113,6 @@ export function OrderForm({ initialBuy = null, positions, cash, pendingBuys, clo
 
       <Submit className="w-full" pendingText="Sending order…">{side === "BUY" ? "Place buy order" : "Place sell order"}</Submit>
       <Result state={state} />
-      <p className="text-[13px] text-muted">
-        You choose what and how much. The price is the first official market close after you submit, so nobody can
-        trade on prices they already know.{continuous && " The trade appears about an hour after that close."}
-      </p>
     </form>
   );
 }

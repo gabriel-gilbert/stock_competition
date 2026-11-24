@@ -11,19 +11,23 @@ export default async function Schedule() {
   const [settings, windows, closes] = await Promise.all([getSettings(comp.id), getWindows(comp.id), getNextCloses()]);
   const continuous = settings?.trading_mode === "CONTINUOUS";
   const deadlinePassed = settings?.initial_deadline ? now >= new Date(settings.initial_deadline) : false;
+  const cards = continuous ? "sm:grid-cols-2" : "sm:grid-cols-3";
 
   return (
     <>
       <PageHeader title="Schedule" sub={`Times in Beijing time, with UTC underneath. Now: ${beijing(now)}.`} />
 
       {settings && (
-        <div className="mb-4 grid gap-4 sm:grid-cols-3">
-          <Card><p className="text-[13px] text-muted">Launch</p><p className="mt-1 text-lg font-bold text-ink">{day(settings.launch_date)}</p><p className="text-[13px] text-muted">Monday</p></Card>
+        <div className={`mb-4 grid gap-4 ${cards}`}>
           <Card>
+            <p className="text-[13px] text-muted">Launch</p><p className="mt-1 text-lg font-bold text-ink">{day(settings.launch_date)}</p>
+            <p className="text-[13px] text-muted">{continuous ? "Monday · from then on, every order fills at the next close" : "Monday"}</p>
+          </Card>
+          {!continuous && <Card>
             <p className="text-[13px] text-muted">Initial portfolio deadline</p>
             <p className="mt-1 text-lg font-bold text-ink">{beijing(settings.initial_deadline).replace(" Beijing", "")}</p>
             <p className="text-[13px] text-muted">{deadlinePassed ? "Passed" : until(settings.initial_deadline!, now)} · {utc(settings.initial_deadline)}</p>
-          </Card>
+          </Card>}
           <Card><p className="text-[13px] text-muted">Final valuation day</p><p className="mt-1 text-lg font-bold text-ink">{settings.end_date ? day(settings.end_date) : "Not set yet"}</p></Card>
         </div>
       )}
