@@ -76,6 +76,7 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 - With tens of thousands of securities, never load them all: the website searches page by page, and the valuation job loads only securities with prices or orders.
 - A data source may return more than asked: Frankfurter answers a range starting on a weekend with the previous Friday too. "Already stored?" checks must cover every date returned, not the date requested.
 - GitHub's scheduled workflows are best effort: hours late or skipped (25 Nov 2026). Anything time-critical needs a reliable trigger (Supabase pg_cron → workflow_dispatch) and a catch-up path.
+- Setup steps with secrets need an unmistakable placeholder (`PASTE-TOKEN-HERE`): with `'github_pat_...'` the token went into Vault's unencrypted name column. Verify secrets by booleans/lengths only, never by printing a text column.
 - A `DATABASE_URL` exported in the terminal overrides `.env`, and a `#` in the password cut it short there. Tests refuse non-local databases, so set the local URL explicitly when running them.
 
 ## Current state
@@ -84,10 +85,10 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
   - Catalog of ~31,000 securities; students request missing ones.
   - Classmates' holdings and trades after 14 days; class portfolio (live return, composition after 7 days).
   - 8 market benchmarks as unranked leaderboard rows and chart lines, chosen by each student.
-  - Supabase's timer starts the GitHub jobs on time (needs the GitHub token in Vault, DEPLOY.md 4b); catch-up option for missed runs.
+  - Supabase's timer starts the GitHub jobs on time (token in Vault, tested 25 Nov: GitHub answered 204); catch-up option for missed runs.
   - Tests: 272 Python (plus 11 live checks), 28 unit and 25 browser tests.
-- **In progress:** the trial with one organizer and two players. Branch `fix/reliable-schedule` waits for merge approval.
-- **Next:** merge `fix/reliable-schedule`, `supabase db push --remote`, the user creates the GitHub token and stores it in Vault; the user changes the database password (letters and digits only) in Supabase, `.env` and the GitHub secret, and removes the old `DATABASE_URL` from the terminal profile; the Fudan/EMF logo file.
+- **In progress:** the trial with one organizer and two players.
+- **Next:** check tomorrow that the 00:30 UTC run and the Asia runs start on time; the user changes the database password (letters and digits only) in Supabase, `.env` and the GitHub secret, and removes the old `DATABASE_URL` from the terminal profile; the Fudan/EMF logo file.
 
 ## Decisions
 | Date | Decision | Why |

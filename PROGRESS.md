@@ -7,7 +7,8 @@ Newest entries first.
 - GitHub's schedule was unreliable: the morning run started 8.5 h late and the three Asia runs of 25 Nov never started, so a student's SK hynix order waited. A catch-up run (`--lookback-hours 12`, started by hand from the branch) executed the 4 waiting Asian orders at the correct 25 Nov close (000660 at KRW 1,030,000, checked against Yahoo).
 - New: catch-up option for the order job (`python -m engine.db.intraday --lookback-hours 12`, also a field in GitHub's "Run workflow"). Supabase's timer (pg_cron + pg_net) now starts the GitHub jobs at the scheduled times; the token lives only in Supabase Vault; GitHub's timer stays as a backup. Setup in `docs/DEPLOY.md` step 4b.
 - Tests: 272 Python; deliberate-bug checks (undo the FX fix, let the website start jobs, change one timer) all caught.
-- Next: the user approves the merge, `supabase db push --remote`, then creates the GitHub token and stores it in Vault (DEPLOY.md 4b).
+- Merged into main with the user's OK; migration pushed online; the GitHub token is in Vault and a test start through Supabase worked (GitHub 204, green run on main). DEPLOY.md now uses a `PASTE-TOKEN-HERE` placeholder (the first attempt put the token in the unencrypted name field).
+- Next: check that tomorrow's 00:30 UTC run and the Asia runs start on time.
 
 ## 2026-11-25 (later) · branch: main (user's instruction)
 - Two delays: classmates' holdings and trades after 14 days, the class portfolio's composition after 7 (new setting `class_delay_days`, organizer field). Texts on Rules, Leaderboard and competitor pages follow them.

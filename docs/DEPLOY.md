@@ -59,10 +59,15 @@ GitHub's timer stays as a backup.
    - Repository access: **Only select repositories** → `stock_competition`.
    - Permissions → Repository permissions → **Actions: Read and write**. Nothing else.
    - Generate, and copy the token (it starts with `github_pat_`).
-2. Supabase dashboard → **SQL Editor** → run (paste the token between the quotes):
+2. Supabase dashboard → **SQL Editor** → run this. Replace only `PASTE-TOKEN-HERE`; leave the other two lines
+   exactly as they are (the second one is the name, which is NOT encrypted, so the token must never go there):
    ```sql
-   select vault.create_secret('github_pat_...', 'github_actions_token', 'starts the GitHub jobs');
+   select vault.create_secret(
+     'PASTE-TOKEN-HERE',
+     'github_actions_token',
+     'starts the GitHub jobs');
    ```
+   Check: `select name from vault.secrets;` shows `github_actions_token` and nothing starting with `github_pat_`.
    The token is stored encrypted in Supabase Vault. It is never in the code, `.env` or GitHub.
    To replace it later: `select vault.update_secret((select id from vault.secrets where name = 'github_actions_token'), 'new token');`
 3. Check: in the SQL Editor, `select private.start_github_job('intraday.yml');` then, a few seconds later,
