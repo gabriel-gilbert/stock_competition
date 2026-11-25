@@ -2,6 +2,13 @@
 
 Newest entries first.
 
+## 2026-11-25 (evening) · branches: fix/fx-duplicate (merged), fix/reliable-schedule
+- Fix (merged into main with the user's OK): the exchange-rate update crashed when the ECB source (Frankfurter) also returned the business day before a weekend start date; it then tried to store a rate twice. This broke the online runs of 24 Nov 20:04 UTC and 25 Nov 08:55 UTC.
+- GitHub's schedule was unreliable: the morning run started 8.5 h late and the three Asia runs of 25 Nov never started, so a student's SK hynix order waited. A catch-up run (`--lookback-hours 12`, started by hand from the branch) executed the 4 waiting Asian orders at the correct 25 Nov close (000660 at KRW 1,030,000, checked against Yahoo).
+- New: catch-up option for the order job (`python -m engine.db.intraday --lookback-hours 12`, also a field in GitHub's "Run workflow"). Supabase's timer (pg_cron + pg_net) now starts the GitHub jobs at the scheduled times; the token lives only in Supabase Vault; GitHub's timer stays as a backup. Setup in `docs/DEPLOY.md` step 4b.
+- Tests: 272 Python; deliberate-bug checks (undo the FX fix, let the website start jobs, change one timer) all caught.
+- Next: the user approves the merge, `supabase db push --remote`, then creates the GitHub token and stores it in Vault (DEPLOY.md 4b).
+
 ## 2026-11-25 (later) · branch: main (user's instruction)
 - Two delays: classmates' holdings and trades after 14 days, the class portfolio's composition after 7 (new setting `class_delay_days`, organizer field). Texts on Rules, Leaderboard and competitor pages follow them.
 - Rules page: one page with four sections; removed the "settings version" line and "You never type a price…". Fixed bullets with bold words being split into columns.

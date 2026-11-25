@@ -9,7 +9,7 @@ Full brief: the organizers' plan, revised in the session of 2026-11-21. Calculat
 - **Engine (Python 3.13, standard library only)** in `engine/`: ledger, order execution, dividends/splits, FX, NAV, statistics, leaderboards. Exact `Decimal` math.
 - **Database + login: Supabase free tier** (Postgres + Auth + row-level security). Schema, security rules and the student/admin functions are in `supabase/migrations/`. The engine ↔ database bridge, daily job and demo seed are in `engine/db/`. Driver: `psycopg`. *Milestone 2: done locally.*
 - **Market data:** yfinance (prices, dividends, splits), ECB via Frankfurter (FX, with Yahoo fallback for TWD), US Treasury 13-week bill (risk-free; FRED fallback), and `exchange_calendars` (holidays, early closes). Providers are in `engine/providers/`; the updater is `engine/db/market_update.py`. *Milestone 3: done.*
-- **Scheduled jobs: GitHub Actions:** `daily.yml` (08:30 Beijing, Tue–Sat: catalog + data + valuation), `intraday.yml` (about 1 h after Asia, Europe and US closes: execution), `backup.yml` (weekly), `add-securities.yml` (emergency manual adds). They only run from `main` and once the `DATABASE_URL` secret exists (milestone 5).
+- **Scheduled jobs: GitHub Actions:** `daily.yml` (08:30 Beijing, Tue–Sat: catalog + data + valuation), `intraday.yml` (about 1 h after Asia, Europe and US closes: execution), `backup.yml` (weekly), `add-securities.yml` (emergency manual adds). They only run from `main` and once the `DATABASE_URL` secret exists (milestone 5). Supabase's timer (`pg_cron`) starts them on time through GitHub's API; GitHub's own timer is the backup (`docs/DEPLOY.md` 4b).
 - **Website: Next.js 16 + TypeScript + Tailwind on Vercel Hobby (free)** in `web/` (see `web/README.md`). Design context: `PRODUCT.md`, `DESIGN.md`, `.impeccable/` (Impeccable plugin). *Milestone 4: done locally.*
 
 ## How to run
@@ -30,6 +30,7 @@ python -m engine.db.securities add AAPL 005930.KS SSO:LEVERAGED_ETF   # add real
 python -m engine.db.market_update --since 2025-12-01   # download real prices/FX/rates (backfill)
 python -m engine.db.daily   # what GitHub runs every morning: catalog + download + valuation of REAL competitions
 python -m engine.db.intraday   # what GitHub runs ~1 h after each market group closes: new closes + execution
+python -m engine.db.intraday --lookback-hours 12   # catch up after a missed run
 python -m engine.db.catalog refresh   # list every stock >= USD 1B and every ETF (~31,000, ~3 min, needs internet)
 python -m engine.db.setup_competition --dry-run --name ... --slug ... --launch YYYY-MM-DD --admin EMAIL --invite CODE   # create the REAL competition (see docs/DEPLOY.md)
 RUN_LIVE=1 pytest engine/tests/test_live_sources.py   # check the free data sources are reachable
@@ -73,6 +74,9 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 - A Postgres row variable `is not null` is true only when EVERY field is filled (a null `end_date` made it false). Test one key field instead, e.g. `v_set.trading_mode = ...`.
 - Changing a column default can silently change seeds that relied on it: the demo seed lost its "previous Friday" rule and the parity test caught it. Seeds pass every rule explicitly.
 - With tens of thousands of securities, never load them all: the website searches page by page, and the valuation job loads only securities with prices or orders.
+- A data source may return more than asked: Frankfurter answers a range starting on a weekend with the previous Friday too. "Already stored?" checks must cover every date returned, not the date requested.
+- GitHub's scheduled workflows are best effort: hours late or skipped (25 Nov 2026). Anything time-critical needs a reliable trigger (Supabase pg_cron → workflow_dispatch) and a catch-up path.
+- A `DATABASE_URL` exported in the terminal overrides `.env`, and a `#` in the password cut it short there. Tests refuse non-local databases, so set the local URL explicitly when running them.
 
 ## Current state
 - **Done:** Milestones 1–5. Online: Supabase `emf-challenge`, website https://stock-competition-nine.vercel.app/, GitHub jobs on main. Trial competition `trial-2026` running.
@@ -80,9 +84,10 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
   - Catalog of ~31,000 securities; students request missing ones.
   - Classmates' holdings and trades after 14 days; class portfolio (live return, composition after 7 days).
   - 8 market benchmarks as unranked leaderboard rows and chart lines, chosen by each student.
-  - Tests: 262 Python (plus 11 live checks), 28 unit and 25 browser tests.
-- **In progress:** the trial with one organizer and two players.
-- **Next:** the user changes the database password (letters and digits only) in Supabase, `.env` and the GitHub secret; the Fudan/EMF logo file.
+  - Supabase's timer starts the GitHub jobs on time (needs the GitHub token in Vault, DEPLOY.md 4b); catch-up option for missed runs.
+  - Tests: 272 Python (plus 11 live checks), 28 unit and 25 browser tests.
+- **In progress:** the trial with one organizer and two players. Branch `fix/reliable-schedule` waits for merge approval.
+- **Next:** merge `fix/reliable-schedule`, `supabase db push --remote`, the user creates the GitHub token and stores it in Vault; the user changes the database password (letters and digits only) in Supabase, `.env` and the GitHub secret, and removes the old `DATABASE_URL` from the terminal profile; the Fudan/EMF logo file.
 
 ## Decisions
 | Date | Decision | Why |
@@ -139,3 +144,5 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 | 2026-11-25 | These changes made directly on main | User's explicit instruction |
 | 2026-11-25 | Two delays: classmates' holdings and trades after 14 days (`holdings_delay_days`), class portfolio composition after 7 (`class_delay_days`) | User's request |
 | 2026-11-25 | The Rules page is one page with four sections (no boxes, no "settings version" line) | User's request |
+| 2026-11-25 | Supabase pg_cron + pg_net start the GitHub workflows (workflow_dispatch) at the scheduled times; GitHub's cron stays as backup; the fine-grained token (Actions read/write, this repo only) lives only in Supabase Vault | GitHub's timer skipped/delayed runs; free and reliable; a doubled run is harmless (locked, idempotent) |
+| 2026-11-25 | The order job has a catch-up window (`--lookback-hours`, max 20) for manual runs | Orders always fill at the right close, even when a run is missed |
