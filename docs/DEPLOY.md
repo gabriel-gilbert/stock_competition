@@ -49,6 +49,29 @@ GitHub → the repository → **Settings → Secrets and variables → Actions �
 The schedules (`daily.yml`, `intraday.yml`, `backup.yml`) only run from the **main** branch, so they start after
 step 5.
 
+### 4b. 🔑 Let Supabase start the jobs on time
+GitHub's own timer is "best effort": runs can start hours late or not at all (25 Nov 2026: the morning run came
+8.5 h late, the Asia runs never came). So Supabase's timer asks GitHub to start each job at the right moment;
+GitHub's timer stays as a backup.
+1. GitHub → your picture → **Settings → Developer settings → Personal access tokens → Fine-grained tokens →
+   Generate new token**.
+   - Name: `emf-scheduler`. Expiration: after the competition ends.
+   - Repository access: **Only select repositories** → `stock_competition`.
+   - Permissions → Repository permissions → **Actions: Read and write**. Nothing else.
+   - Generate, and copy the token (it starts with `github_pat_`).
+2. Supabase dashboard → **SQL Editor** → run (paste the token between the quotes):
+   ```sql
+   select vault.create_secret('github_pat_...', 'github_actions_token', 'starts the GitHub jobs');
+   ```
+   The token is stored encrypted in Supabase Vault. It is never in the code, `.env` or GitHub.
+   To replace it later: `select vault.update_secret((select id from vault.secrets where name = 'github_actions_token'), 'new token');`
+3. Check: in the SQL Editor, `select private.start_github_job('intraday.yml');` then, a few seconds later,
+   `select status_code, content from net._http_response order by created desc limit 1;` shows **204** and a new
+   run appears under GitHub → Actions. (401 means the token is wrong or expired.)
+
+**Catch up after a missed run:** GitHub → Actions → "Execute orders after each market close" → Run workflow,
+with *lookback hours* 12 (closes up to 12 hours ago count). Orders still fill at the right close.
+
 ## 5. Merge into main (needs your explicit OK)
 The finished work is on `feature/trading-and-catalog` (it contains milestones 1–4 and everything after).
 Claude merges it into `main` only when you say so, then deletes the old branches.
