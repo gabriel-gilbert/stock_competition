@@ -5,6 +5,7 @@
   3. run the valuation job for every REAL competition: orders due at those closes execute
 
   python -m engine.db.intraday
+  python -m engine.db.intraday --lookback-hours 12   # catch up after a missed run (e.g. GitHub skipped one)
 Safe to run as often as you like: the job is locked and idempotent, and does nothing new if no
 close is new. The 08:30 Beijing morning run (engine.db.daily) stays the final run of each day.
 """
@@ -34,12 +35,12 @@ def last_close(mic: str, now: datetime) -> Optional[datetime]:
     return None
 
 
-def due_exchanges(now: datetime) -> list[str]:
+def due_exchanges(now: datetime, lookback: timedelta = LOOKBACK) -> list[str]:
     """Exchanges whose last close is final (45 min old) but recent enough to be worth a run."""
     out = []
     for mic in EXCHANGES:
         t = last_close(mic, now)
-        if t is not None and t + FINAL_AFTER <= now <= t + LOOKBACK:
+        if t is not None and t + FINAL_AFTER <= now <= t + lookback:
             out.append(mic)
     return sorted(out)
 
@@ -53,11 +54,19 @@ def valuation_day(now: datetime) -> date:
 
 
 def main(argv=None) -> int:
+    import argparse
+
     from . import jobs, market_update
     from .connection import connect
 
+    ap = argparse.ArgumentParser(description="Execute orders at the closes of recently closed markets")
+    ap.add_argument("--lookback-hours", type=float, default=LOOKBACK.total_seconds() / 3600,
+                    help="how long ago a close may be and still count as recent (default 4; max 20)")
+    args = ap.parse_args(argv)
+    if not 0 < args.lookback_hours <= 20:
+        ap.error("--lookback-hours must be between 0 and 20")  # beyond 20 h yesterday's closes would mix in
     now = datetime.now(UTC)
-    due = due_exchanges(now)
+    due = due_exchanges(now, timedelta(hours=args.lookback_hours))
     lines = [f"**Intraday run {now:%Y-%m-%d %H:%M} UTC.** Recently closed: {', '.join(due) or 'none'}"]
     if not due:
         print(lines[0])

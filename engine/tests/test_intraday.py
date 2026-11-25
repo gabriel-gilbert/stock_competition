@@ -39,3 +39,20 @@ def test_nothing_is_due_too_early_or_on_a_weekend():
 def test_valuation_day():
     assert str(valuation_day(at(2026, 2, 2, 22, 5))) == "2026-02-02"
     assert str(valuation_day(at(2026, 2, 7, 12, 0))) == "2026-02-06"
+
+
+def test_a_catch_up_run_can_look_further_back():
+    from datetime import timedelta
+
+    late = at(2026, 11, 25, 12, 30)  # Korea closed 06:30 UTC; GitHub skipped the 07:35 run
+    assert "XKRX" not in due_exchanges(late)                           # normal 4-hour window
+    assert "XKRX" in due_exchanges(late, timedelta(hours=12))          # catch-up run
+    assert not (US & set(due_exchanges(late, timedelta(hours=12))))   # New York (21:00 yesterday) stays out
+
+
+def test_catch_up_window_is_limited():
+    from engine.db.intraday import main
+
+    for bad in ("0", "21", "-3"):
+        with pytest.raises(SystemExit):
+            main(["--lookback-hours", bad])

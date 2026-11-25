@@ -17,6 +17,11 @@ on:
     - cron: "5 21 * * 1-5"
     - cron: "5 22 * * 1-5"
   workflow_dispatch:
+    inputs:
+      lookback_hours:
+        description: "Catch up: closes up to this many hours ago count (normal 4; e.g. 12 after a missed run; max 20)"
+        required: false
+        default: "4"
 
 concurrency:
   group: daily-job
@@ -34,11 +39,14 @@ jobs:
           cache: pip
       - name: Anything closed recently? (standard library only, no install needed)
         id: due
+        env:
+          LOOKBACK_HOURS: ${{ inputs.lookback_hours || '4' }}
         run: |
           python -c "
-          from datetime import datetime, timezone
+          import os
+          from datetime import datetime, timedelta, timezone
           from engine.db.intraday import due_exchanges
-          due = due_exchanges(datetime.now(timezone.utc))
+          due = due_exchanges(datetime.now(timezone.utc), timedelta(hours=float(os.environ['LOOKBACK_HOURS'])))
           print('due=' + ('yes' if due else 'no'))
           " >> "$GITHUB_OUTPUT"
       - if: steps.due.outputs.due == 'yes'
@@ -47,9 +55,10 @@ jobs:
         if: steps.due.outputs.due == 'yes'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          LOOKBACK_HOURS: ${{ inputs.lookback_hours || '4' }}
         run: |
           if [ -z "$DATABASE_URL" ]; then
             echo "DATABASE_URL secret is not set yet (the online database comes in milestone 5). Nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          python -m engine.db.intraday
+          python -m engine.db.intraday --lookback-hours "$LOOKBACK_HOURS"
