@@ -257,8 +257,11 @@ def update_fx(conn, fx_provider, fallback, currencies: set[str], start: date, to
             rates += fallback.fetch_fx(ccy, begin, today)
         except Exception as exc:
             add_exception(conn, report, "FETCH_FAILED", f"FX {ccy}: {exc}"[:500], None, today)
+    # Sources may return days before the requested start: Frankfurter answers a range that starts on a
+    # weekend with the previous business day's rate. Compare against everything from the earliest day returned.
+    earliest = min([begin] + [r.date for r in rates])
     stored = {(r["currency"], r["date"]): r["usd_per_unit"] for r in conn.execute(
-        "select currency, date, usd_per_unit from public.fx_rates where dataset = 'REAL' and date >= %s", [begin])}
+        "select currency, date, usd_per_unit from public.fx_rates where dataset = 'REAL' and date >= %s", [earliest])}
     for r in rates:
         old = stored.get((r.currency, r.date))
         if old is None:

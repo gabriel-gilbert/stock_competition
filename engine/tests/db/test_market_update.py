@@ -196,3 +196,27 @@ def test_only_held_or_ordered_securities_are_downloaded(secs):
     run_update(secs, providers(prices), now=NOW, since=date(2026, 11, 9), only=TEST_SECS + ["XNAS:IDLE"])
     assert "XNAS:IDLE" not in prices.calls
     assert set(TEST_SECS) <= set(prices.calls)
+
+
+class WeekendStartFx:
+    """Like Frankfurter: a range starting on a weekend also returns the previous business day."""
+    def supported(self):
+        return {"XTS"}
+
+    def fetch_fx(self, currencies, start, end):
+        days = [d for d in SESSIONS + [date(2026, 11, 23), date(2026, 11, 24)] if d <= end]
+        first = max(d for d in days if d <= start) if any(d <= start for d in days) else days[0]
+        return [FxRate(c, d, D("0.5"), "FAKE-ECB") for c in currencies for d in days if d >= first]
+
+
+def test_fx_source_returning_a_day_before_the_start_is_not_inserted_twice(conn):
+    from engine.db.market_update import Report, update_fx
+
+    # Last stored rate Tue 24 Nov: the re-check starts 10 days earlier, Sat 14 Nov, and the source
+    # answers from Fri 13 Nov, which is already stored. This crashed the online jobs on 24-25 Nov 2026.
+    for d in [date(2026, 11, 13), date(2026, 11, 16), date(2026, 11, 24)]:
+        conn.execute("insert into public.fx_rates (currency, date, usd_per_unit, source) values ('XTS', %s, 0.5, 'FAKE-ECB')", [d])
+    report = Report()
+    update_fx(conn, WeekendStartFx(), FakeFallbackFx(), {"XTS"}, date(2026, 11, 9), date(2026, 11, 25), report)
+    n = conn.execute("select count(*) as n from public.fx_rates where currency = 'XTS'").fetchone()["n"]
+    assert n == 8 and report.fx_inserted == 5  # 17-20 Nov and 23 Nov added, nothing duplicated
