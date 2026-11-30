@@ -2,6 +2,14 @@
 
 Newest entries first.
 
+## 2026-11-30 (afternoon) · branches: feature/min-volume, feature/dividend-tax, feature/holdings-gains (all merged)
+- Minimum volume: buys need USD 1M average daily traded value (organizer setting); counted first: 11% of stocks, 60% of ETFs would go. London `0xxx.L` copies removed (456), 0QZI.L blocked.
+- Dividends: 15% tax for everyone (benchmarks too), locked after launch; Reinvest/Cash switch per holding on the Portfolio page (private history).
+- Dashboard: Portfolio mix pie, gain since purchase (% <-> $), "Class" comparison line. Portfolio: Since purchase and Last close columns.
+- Scheduler token renewed by the user (GitHub answered 204 at 07:35 UTC).
+- Tests: 312 Python, 36 unit, 29 browser; deliberate-bug checks: volume 13/14 (the miss is equivalent), dividends 13/13, gains 7/7. Two real bugs found by tests (search hid "no figure" securities; a figure lost without a price).
+- Next: check the 1 Dec morning run stored the volume figures.
+
 ## 2026-11-30 · branch: fix/public-repo (merged)
 - Audited all 35 trial orders (Gab 19, Will 16) against the official exchange calendars, a fresh Yahoo download, ECB rates and the fee rule: 32 of 33 fills exact, both rejections correct. Will's 0QZI.L buy used 593.09; Yahoo later corrected it to 592.85 (~USD 40). Cause: London "0xxx.L" lines follow New York and have no final London close.
 - Checked the free limits for 100 students for a year: Supabase (39 MB of 500 MB), Vercel Hobby and GitHub are enough; email confirmation was switched off by the user (Supabase's built-in email sends only a few per hour).

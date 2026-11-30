@@ -81,6 +81,11 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 - Before making a repo public, check what Actions exposes, not only the code: the weekly backup artifact was an unencrypted copy of the competition (names, trades, invite codes) downloadable by any GitHub user. Backups are now encrypted.
 - London "0xxx.L" lines (foreign stocks on the LSE international order book, e.g. 0QZI.L = Meta in USD) have no real London close on Yahoo: the day's value keeps moving for hours after 16:30 and follows New York. A fill there depends on when the job ran (Will's #4: 593.09 used, later 592.85).
 - pg_net (0.20) has only GET, POST and DELETE: GitHub's PUT endpoints (e.g. enable a workflow) can't be called from Supabase.
+- In SQL, `not (x < y)` is unknown, not true, when x is null: a "no figure = allowed" filter needs `coalesce(x < y, false)`. The test with a missing figure caught it.
+- A deliberate-bug check needs a scenario where the rule matters: the demo's only sells sold whole positions, so "a sell keeps its full cost" went unnoticed until a partial-sale test was added.
+- Browser tests commit data (choices, quotes) to the local database: database tests must filter by their own competition or use unique ids (`uuid`), or they pass alone and fail in the full run.
+- Undo a deliberate bug by restoring the saved file content, never with `git checkout` on uncommitted work (it would throw the real changes away).
+- `pg_get_functiondef` never prints the default SECURITY INVOKER; a mutation script must insert SECURITY DEFINER rather than search for INVOKER.
 
 ## Current state
 - **Done:** Milestones 1–5. Online: Supabase `emf-challenge`, website https://stock-competition-nine.vercel.app/, GitHub jobs on main. Trial competition `trial-2026` running.
@@ -91,9 +96,12 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
   - Supabase's timer starts the GitHub jobs on time (token in Vault, tested 25 Nov: GitHub answered 204); catch-up option for missed runs.
   - Repository public since 30 Nov (Actions minutes free); weekly backups encrypted with `BACKUP_PASSPHRASE` (GitHub secret, copy in `.env`); the daily job re-enables the scheduled workflows.
   - Audit of the trial's 35 orders (30 Nov): all at the right close, price, FX and fee, except Will's 0QZI.L (see Lessons).
-  - Tests: 272 Python (plus 11 live checks), 28 unit and 25 browser tests.
+  - Buys need USD 1M average daily traded value (`min_daily_value_usd`, from the morning catalog; no figure = allowed); London `0xxx.L` copies removed (0QZI.L kept for history, blocked).
+  - Dividends: 15% tax for everyone incl. benchmarks (`dividend_tax_rate`, locked after launch); each student chooses Reinvest (default) or Cash per holding (private, append-only `dividend_choices`; the last choice before the ex-date close counts).
+  - Dashboard: Portfolio mix pie, "since purchase" gains (% <-> $), "Class" in Compare with. Portfolio: Since purchase and Last close columns (`holding_costs`, `price_changes`).
+  - Tests: 312 Python (plus 11 live checks), 36 unit and 29 browser tests.
 - **In progress:** the trial with one organizer and two players.
-- **Next:** decide on the 457 London "0xxx.L" lines (block new buys?) and Will's ~USD 40; the user copies `BACKUP_PASSPHRASE` from `.env` into a password manager and checks the expiry of the GitHub token in Supabase Vault; check after the next daily run that `keep-jobs-enabled` is green; the user changes the database password (letters and digits only) in Supabase, `.env` and the GitHub secret, and removes the old `DATABASE_URL` from the terminal profile; the Fudan/EMF logo file.
+- **Next:** check after the 1 Dec 00:30 UTC run that the catalog stored the daily traded values (`security_quotes.avg_daily_value_usd`) and that `keep-jobs-enabled` is green; the user copies `BACKUP_PASSPHRASE` from `.env` into a password manager; the user changes the database password (letters and digits only) in Supabase, `.env` and the GitHub secret, and removes the old `DATABASE_URL` from the terminal profile; the Fudan/EMF logo file.
 
 ## Decisions
 | Date | Decision | Why |
@@ -153,3 +161,8 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 | 2026-11-25 | Supabase pg_cron + pg_net start the GitHub workflows (workflow_dispatch) at the scheduled times; GitHub's cron stays as backup; the fine-grained token (Actions read/write, this repo only) lives only in Supabase Vault | GitHub's timer skipped/delayed runs; free and reliable; a doubled run is harmless (locked, idempotent) |
 | 2026-11-25 | The order job has a catch-up window (`--lookback-hours`, max 20) for manual runs | Orders always fill at the right close, even when a run is missed |
 | 2026-11-30 | Repository public; backup artifacts encrypted (gpg AES256, `BACKUP_PASSPHRASE`), the job refuses to run without it; daily job re-enables the scheduled workflows | Free unlimited Actions minutes for 100 students; the code has no secrets; public artifacts are downloadable; GitHub disables schedules in public repos after 60 days without commits |
+| 2026-11-30 | Buys need a minimum average daily traded value (default USD 1M, 3-month volume x price x FX); no figure = allowed; sells never checked | User's choice: realistic prices; removes 11% of stocks and most thinly traded European ETF listings |
+| 2026-11-30 | London `0xxx.L` copies removed from the catalog and refused when added | No real London close on Yahoo (Will's 0QZI.L fill depended on the job time); 369 of 457 are listed on their home market |
+| 2026-11-30 | Dividend tax 15% for everyone incl. benchmarks, locked after launch; Reinvest (default) or Cash per holding, private; the choice made before the ex-date close counts | User's choice; 15% is the usual treaty rate; fair comparison with the ETF benchmarks; deterministic |
+| 2026-11-30 | Gain since purchase = value - average cost (database `holding_costs`, own ledger only); reinvested dividends count as a purchase; includes FX | User's request; display figures computed by the database like the class portfolio |
+| 2026-11-30 | Portfolio pie: 4 largest holdings + Other + Cash, colours validated with the dataviz checker | User asked for a pie; more slices become unreadable and indistinguishable |
