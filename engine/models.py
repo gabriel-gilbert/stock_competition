@@ -41,6 +41,8 @@ class Security:
     name: str
     kind: SecurityKind
     eligible: bool = True
+    # average daily traded value in USD over ~3 months (catalog snapshot); None = no figure (then allowed)
+    avg_daily_value_usd: Optional[Decimal] = None
 
 
 @dataclass(frozen=True)

@@ -63,6 +63,8 @@ class CompetitionSettings:
     risk_penalty_lambda: Decimal = Decimal("0.5")
     min_risk_observations: int = 63
     annualization_days: int = 252
+    # buys need at least this average daily traded value (USD); 0 = off. Sells are never checked.
+    min_daily_value_usd: Decimal = Decimal("1000000")
     allowed_kinds: frozenset = field(
         default_factory=lambda: frozenset(
             {SecurityKind.EQUITY, SecurityKind.ETF, SecurityKind.LEVERAGED_ETF}
@@ -84,6 +86,8 @@ class CompetitionSettings:
             raise ValueError("transaction_cost_bps must be >= 0")
         if self.transaction_cost_cap_usd is not None and self.transaction_cost_cap_usd < 0:
             raise ValueError("transaction_cost_cap_usd must be >= 0")
+        if self.min_daily_value_usd < 0:
+            raise ValueError("min_daily_value_usd must be >= 0")
         if self.min_risk_observations < 2:
             raise ValueError("min_risk_observations must be >= 2")
 

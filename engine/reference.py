@@ -6,6 +6,7 @@ submitted after an early close could fill at an already-known price. The market-
 """
 from __future__ import annotations
 
+import re
 from datetime import time
 
 from .models import Exchange
@@ -32,3 +33,13 @@ EXCHANGES: dict[str, Exchange] = {
         Exchange("XASX", "Australian Securities Exchange", "Australia/Sydney", time(16, 0)),
     ]
 }
+
+
+# London "0xxx.L" lines: foreign stocks and ETFs on the LSE international order book (e.g. 0QZI.L = Meta in
+# USD). Yahoo has no real London close for them (the day's value keeps moving and follows the home market),
+# and almost all are listed on their home market too. Never added to the catalog (decision 2026-11-30).
+_LONDON_COPY = re.compile(r"^0[A-Z0-9]{3}\.L$")
+
+
+def is_london_copy(symbol: str, mic: str = "XLON") -> bool:
+    return mic == "XLON" and bool(_LONDON_COPY.match(symbol.upper()))

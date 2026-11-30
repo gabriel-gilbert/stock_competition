@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Optional
 
 from .calendar import UTC, require_utc
@@ -80,6 +80,11 @@ def validate_order(
     # Blocked or no-longer-allowed securities can't be BOUGHT; holders can always sell them.
     if req.side == OrderSide.BUY and (not sec.eligible or sec.kind not in settings.allowed_kinds):
         errors.append("INELIGIBLE_SECURITY")
+    # Too little traded each day can't be BOUGHT. No figure = allowed; selling is never checked.
+    value, minimum = sec.avg_daily_value_usd, settings.min_daily_value_usd
+    if req.side == OrderSide.BUY and minimum > 0 and value is not None and value < minimum:
+        whole = lambda x: f"{x.quantize(Decimal('1'), ROUND_HALF_UP):,}"  # same rounding as SQL round()
+        errors.append(f"LOW_VOLUME: trades about USD {whole(value)} a day, the minimum is USD {whole(minimum)}")
 
     relevant = [o for o in pending if o.status == OrderStatus.ACCEPTED and o.kind == kind]
     held = {s for s, q in state.positions.items() if q > 0}

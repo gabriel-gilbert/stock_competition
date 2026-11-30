@@ -11,6 +11,10 @@ Rules (decided 2026-11-24):
 - The USD 1B test is done here in USD with the stored ECB rates (Yahoo's own filter is in local
   currency and only used as a loose pre-filter).
 - Leveraged and inverse ETFs are stored as LEVERAGED_ETF, so organizers can switch them off in Settings.
+- London "0xxx.L" lines (foreign securities on the LSE international order book) are never added: no real
+  London close on Yahoo, and almost all are listed on their home market (decided 2026-11-30).
+- The snapshot also keeps the average daily traded value in USD (3-month average volume x price x FX):
+  buys of securities under the competition's `min_daily_value_usd` are refused (no figure = allowed).
 - The quote snapshot (last price, market cap) is for display only. Order fills always use the
   official close, downloaded by market_update for securities someone holds or has ordered.
 """
@@ -30,7 +34,7 @@ import psycopg
 from ..calendar import SHANGHAI
 from ..providers.yahoo import (EXCHANGE_CURRENCY, YAHOO_EXCHANGE_TO_MIC, CatalogRow, normalize_currency,
                                security_id)
-from ..reference import EXCHANGES
+from ..reference import EXCHANGES, is_london_copy
 from . import market_update
 from .securities import add
 
@@ -44,6 +48,7 @@ class CatalogReport:
     quotes: int = 0
     skipped_small: int = 0
     skipped_no_fx: int = 0
+    skipped_london_copies: int = 0
     incomplete: list[str] = field(default_factory=list)
     failures: list[str] = field(default_factory=list)
     requests: int = 0
@@ -106,6 +111,9 @@ def refresh(conn: psycopg.Connection, catalog, fx_providers: Optional[dict] = No
 
         new_secs, quotes = [], []
         for r in rows:
+            if is_london_copy(r.symbol, mic):
+                rep.skipped_london_copies += 1
+                continue
             ccy, divisor = normalize_currency(r.currency)
             rate = fx.get(ccy)
             cap_usd = r.market_cap * rate if (r.market_cap is not None and rate) else None
@@ -121,7 +129,10 @@ def refresh(conn: psycopg.Connection, catalog, fx_providers: Optional[dict] = No
             sid = security_id(mic, r.symbol)
             new_secs.append([sid, r.symbol, mic, ccy, r.name, _kind(r)])
             if r.price is not None and r.price > 0:
-                quotes.append([sid, cap_usd, r.price / divisor, ccy, r.price_time])
+                # average daily traded value in USD = shares a day x price x exchange rate
+                value = (r.avg_volume * r.price / divisor * rate).quantize(Decimal("1")) \
+                    if (r.avg_volume is not None and rate) else None
+                quotes.append([sid, cap_usd, r.price / divisor, ccy, r.price_time, value])
         with conn.transaction():
             with conn.cursor() as cur:
                 before = conn.execute("select count(*) as n from public.securities where mic = %s", [mic]).fetchone()["n"]
@@ -131,11 +142,12 @@ def refresh(conn: psycopg.Connection, catalog, fx_providers: Optional[dict] = No
                 after = conn.execute("select count(*) as n from public.securities where mic = %s", [mic]).fetchone()["n"]
                 rep.added[code] = after - before
                 cur.executemany(
-                    "insert into public.security_quotes (security_id, market_cap_usd, last_price, price_currency, price_at) "
-                    "select %s,%s,%s,%s,%s where exists (select 1 from public.securities where id = %s) "
+                    "insert into public.security_quotes (security_id, market_cap_usd, last_price, price_currency, price_at, "
+                    "avg_daily_value_usd) "
+                    "select %s,%s,%s,%s,%s,%s where exists (select 1 from public.securities where id = %s) "
                     "on conflict (security_id) do update set market_cap_usd = excluded.market_cap_usd, "
                     "last_price = excluded.last_price, price_currency = excluded.price_currency, "
-                    "price_at = excluded.price_at, updated_at = now()",
+                    "price_at = excluded.price_at, avg_daily_value_usd = excluded.avg_daily_value_usd, updated_at = now()",
                     [q + [q[0]] for q in quotes])
                 rep.quotes += len(quotes)
     return rep

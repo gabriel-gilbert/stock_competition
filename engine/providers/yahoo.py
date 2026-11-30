@@ -228,6 +228,7 @@ class CatalogRow:
     price: Optional[Decimal] = None  # as quoted (pence for GBp)
     price_time: Optional[datetime] = None
     leveraged: bool = False
+    avg_volume: Optional[Decimal] = None  # average shares traded per day over 3 months (Yahoo)
 
 
 class YahooCatalog:
@@ -279,6 +280,8 @@ class YahooCatalog:
             price=to_decimal(q.get("regularMarketPrice")),
             price_time=datetime.fromtimestamp(ts, UTC) if isinstance(ts, (int, float)) else None,
             leveraged=leveraged or bool(LEVERAGED_NAME.search(name)),
+            avg_volume=to_decimal(q.get("averageDailyVolume3Month"), Decimal("1"))
+            if q.get("averageDailyVolume3Month") is not None else None,
         )
 
     def stocks(self, code: str, min_local_cap: float) -> tuple[list[CatalogRow], int]:

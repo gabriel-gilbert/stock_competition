@@ -14,7 +14,7 @@ import json
 import sys
 
 from ..models import SecurityKind
-from ..reference import EXCHANGES
+from ..reference import EXCHANGES, is_london_copy
 from .connection import connect
 
 
@@ -26,6 +26,10 @@ def add(conn, symbols: list[str], resolver) -> list[str]:
             info = resolver.resolve(sym)
         except Exception as exc:
             msgs.append(f"REFUSED {sym}: {exc}")
+            continue
+        if is_london_copy(info["symbol"], info["mic"]):
+            msgs.append(f"REFUSED {sym}: London copy of a foreign security (no real London close); "
+                        "use its home listing instead")
             continue
         kind = SecurityKind(kind_override.upper()) if kind_override else info["kind"]
         if kind == SecurityKind.FUND:

@@ -74,6 +74,11 @@ def load_market(c, market) -> None:
             cur.execute("insert into public.securities (id, symbol, mic, currency, name, kind, eligible, feed) "
                         "values (%s,%s,%s,%s,%s,%s,%s,'TEST') on conflict (id) do nothing",
                         [s.id, s.symbol, s.mic, s.currency, s.name, s.kind.value, s.eligible])
+        cur.executemany("insert into public.security_quotes (security_id, last_price, avg_daily_value_usd) "
+                        "values (%s, 1, %s) on conflict (security_id) do update set "
+                        "avg_daily_value_usd = excluded.avg_daily_value_usd",
+                        [[s.id, s.avg_daily_value_usd] for s in market.securities.values()
+                         if s.avg_daily_value_usd is not None])
         cur.executemany("insert into public.prices (security_id, date, close, adj_close, source) values (%s,%s,%s,%s,%s) "
                         "on conflict do nothing",
                         [[b.security_id, b.date, b.close, b.adj_close, b.source]
@@ -99,13 +104,13 @@ def create_competition(c, settings, windows=(), slug=None) -> tuple[str, dict[st
     c.execute("insert into public.competition_settings (competition_id, version, launch_date, initial_deadline, "
               "end_date, starting_capital, max_holdings, max_position_weight, fractional_shares, transaction_cost_bps, "
               "initial_price_mode, window_price_mode, allow_historical_prices, min_risk_observations, "
-              "trading_mode, transaction_cost_cap_usd) "
-              "values (%s,1,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+              "trading_mode, transaction_cost_cap_usd, min_daily_value_usd) "
+              "values (%s,1,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
               [cid, settings.launch_date, settings.initial_deadline, settings.end_date, settings.starting_capital,
                settings.max_holdings, settings.max_position_weight, settings.fractional_shares,
                settings.transaction_cost_bps, settings.initial_price_mode.value, settings.window_price_mode.value,
                settings.allow_historical_prices, settings.min_risk_observations, settings.trading_mode.value,
-               settings.transaction_cost_cap_usd])
+               settings.transaction_cost_cap_usd, settings.min_daily_value_usd])
     ids = {}
     for w in windows:
         ids[w.id] = str(c.execute("insert into public.trading_windows (competition_id, label, opens_at, closes_at, "
