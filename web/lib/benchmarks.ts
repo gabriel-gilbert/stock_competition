@@ -13,7 +13,10 @@ export const BENCHMARKS: { name: string; colour: string }[] = [
   { name: "MSCI Emerging Markets", colour: "#a16207" },
   { name: "Euro Stoxx 50", colour: "#64748b" },
   { name: "ASX 200", colour: "#c026d3" },
+  // Not a market: all students' portfolios added together (live), as on the Class page.
+  { name: "Class", colour: "var(--ink-2)" },
 ];
+export const CLASS_LINE = "Class";
 export const DEFAULT_BENCHMARKS = ["S&P 500", "Nasdaq 100"];
 
 /** "Nasdaq 100 benchmark" (stored name) -> "Nasdaq 100". */

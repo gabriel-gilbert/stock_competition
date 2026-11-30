@@ -53,6 +53,11 @@ This document describes how the engine (`engine/`) calculates everything. Organi
 - No short selling: you cannot sell more shares than you hold.
 - If no execution price arrives within 5 trading days after the window closes, the order is rejected and admins are alerted.
 
+## Display figures (not used for rankings)
+- **Gain since purchase** (Dashboard and Portfolio, click to switch % / USD) = today's value - the holding's cost, in USD, so it includes currency moves. Cost uses the **average-cost method**, computed by the database from the student's own ledger (`holding_costs`): a buy adds its amount and its fee; a sell removes the same share of the cost as of the shares; a reinvested dividend counts as a purchase at the ex-date close; a split changes the shares, not the cost; cash dividends change nothing.
+- **Last close** (Portfolio) = the security's change between its last two stored closes, adjusted for a split between them (`price_changes`).
+- **Portfolio mix** pie: the 4 largest holdings, the rest as "Other", then cash.
+
 ## Dividends and splits
 - **Tax:** `dividend_tax_rate` (default **15%**, the usual tax-treaty rate on dividends) is withheld from every dividend, for everyone **including the benchmarks**. Locked once the competition has started (a dividend is recorded once, never recalculated). On the ex-date the value therefore drops by exactly the tax.
 - **Choice per holding** (decided 2026-11-30): the net dividend is **reinvested** in the same security at the ex-date close (the default), or **paid as USD cash**. Benchmarks always reinvest.

@@ -1018,6 +1018,11 @@ isOneToOne: false
               "currency": string,"fee_usd": number,"fill_date": string,"gross_usd": number,"price_local": number,"quantity": number,"security_id": string,"security_name": string,"side": Database["public"]['Enums']["order_side"]
             }[]
                            },
+"holding_costs":
+{ Args: { "p_participant": string }; Returns: {
+              "cost_usd": number,"security_id": string,"shares": number
+            }[]
+                           },
 "join_competition":
 { Args: { "p_display_name": string,"p_invite_code": string }; Returns: {
               "approved_at": string | null,
@@ -1041,6 +1046,11 @@ isOneToOne: false
 "next_closes":
 { Args: { "p_at"?: string }; Returns: {
               "close_time": string,"mic": string,"name": string,"next_close": string,"tz": string
+            }[]
+                           },
+"price_changes":
+{ Args: { "p_ids": (string)[] }; Returns: {
+              "change": number,"last_close": number,"last_date": string,"prev_close": number,"prev_date": string,"security_id": string
             }[]
                            },
 "request_security":

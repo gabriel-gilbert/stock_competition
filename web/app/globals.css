@@ -31,6 +31,12 @@
   --shadow-pop: 0 8px 24px rgb(16 24 40 / 0.12), 0 2px 6px rgb(16 24 40 / 0.06);
   --chart-me: var(--accent);
   --chart-bench: #9ca3af;
+  /* Portfolio pie: 4 hues in this order pass the colour checks as ring neighbours (dataviz validator,
+     30 Nov 2026); no blue (you/actions), no red or green (gain/loss). Grey for "Other" and cash. */
+  --pie-1: #f47230; --pie-2: #6a4ce2; --pie-3: #f2a600; --pie-4: #00b894;
+  --pie-other: #d1d5db; --pie-cash: #9ca3af;
+  --pie-text-1: #111827; --pie-text-2: #ffffff; --pie-text-3: #111827; --pie-text-4: #111827;
+  --pie-text-other: #111827; --pie-text-cash: #111827;
   color-scheme: light;
 }
 
@@ -60,6 +66,10 @@
     --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-pop: 0 10px 30px rgb(0 0 0 / 0.5);
     --chart-bench: #6b7588;
+    --pie-1: #e76624; --pie-2: #9887ef; --pie-3: #d28e05; --pie-4: #00a888;
+    --pie-other: #33405a; --pie-cash: #6b7588;
+    --pie-text-1: #0b0f17; --pie-text-2: #0b0f17; --pie-text-3: #0b0f17; --pie-text-4: #0b0f17;
+    --pie-text-other: #e7eaf0; --pie-text-cash: #0b0f17;
     color-scheme: dark;
   }
 }

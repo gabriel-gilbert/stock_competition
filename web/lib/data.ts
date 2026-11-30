@@ -181,6 +181,21 @@ export const getOrders = cache(async (participantId: string): Promise<OrderWithF
   return (data ?? []) as unknown as OrderWithFill[];
 });
 
+/** What each of my holdings cost in USD (average-cost method, computed by the database from my own ledger). */
+export const getHoldingCosts = cache(async (participantId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.rpc("holding_costs", { p_participant: participantId });
+  return new Map((data ?? []).map((r) => [r.security_id, Number(r.cost_usd)]));
+});
+
+/** Each security's change between its last two stored closes (split-adjusted), with the latest close's date. */
+export const getPriceChanges = cache(async (ids: string[]) => {
+  if (ids.length === 0) return new Map<string, { change: number; date: string }>();
+  const sb = await supabaseServer();
+  const { data } = await sb.rpc("price_changes", { p_ids: [...new Set(ids)] });
+  return new Map((data ?? []).map((r) => [r.security_id, { change: Number(r.change), date: r.last_date }]));
+});
+
 /** My dividend choice per security (latest one; no entry = REINVEST). Private: only the student and organizers can read it. */
 export const getDividendChoices = cache(async (participantId: string) => {
   const sb = await supabaseServer();

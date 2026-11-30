@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUp, Clock } from "lucide-react";
 import {
-  getChosenBenchmarks, getCompetitionSeries, getCurrent, getLatestNav, getLatestStats, getLeaderboard, getNavSeries, getOrders, getRecentNavs,
-  getNextCloses, getSecuritiesByIds, getSettings, getWindows,
+  getChosenBenchmarks, getClassPerformance, getCompetitionSeries, getCurrent, getHoldingCosts, getLatestNav, getLatestStats,
+  getLeaderboard, getNavSeries, getOrders, getRecentNavs, getNextCloses, getSecuritiesByIds, getSettings, getWindows,
 } from "@/lib/data";
 import { beijing, beijingDate, day, integer, pct, ratio, shares, usd, until } from "@/lib/format";
 import { initialOpen, nextWindow, openWindow } from "@/lib/windows";
 import { PerformanceHero } from "@/components/charts";
 import { BenchmarkPicker } from "@/components/benchmark-picker";
-import { availableBenchmarks, chosenBenchLines } from "@/lib/benchmarks";
+import { CLASS_LINE, availableBenchmarks, benchColour, chosenBenchLines } from "@/lib/benchmarks";
+import { gainSincePurchase, pieSlices, ticker } from "@/lib/gains";
+import { GainProvider, GainValue } from "@/components/gain";
+import { PortfolioPie } from "@/components/portfolio-pie";
 import { Badge, Card, Change, Empty, Kpi, OrderStatus, PageHeader, btn } from "@/components/ui";
 
 export const metadata = { title: "Dashboard" };
@@ -17,8 +20,9 @@ export default async function Dashboard() {
   const comp = (await getCurrent())!;
   const now = new Date();
   const me = comp.participant;
-  const [settings, windows, board, series, chosen] = await Promise.all([
+  const [settings, windows, board, series, chosen, klass] = await Promise.all([
     getSettings(comp.id), getWindows(comp.id), getLeaderboard(comp.id), getCompetitionSeries(comp.id), getChosenBenchmarks(),
+    getClassPerformance(comp.id),
   ]);
 
   if (!me || me.status !== "APPROVED") {
@@ -37,8 +41,9 @@ export default async function Dashboard() {
     );
   }
 
-  const [nav, navs, stats, orders, recent] = await Promise.all([
+  const [nav, navs, stats, orders, recent, costs] = await Promise.all([
     getLatestNav(me.id), getNavSeries(me.id), getLatestStats(me.id), getOrders(me.id), getRecentNavs(me.id),
+    getHoldingCosts(me.id),
   ]);
   const secs = await getSecuritiesByIds((nav?.holdings ?? []).map((h) => h.security_id));
   const before = new Map((recent[1]?.holdings ?? []).map((h) => [h.security_id, h]));
@@ -47,7 +52,14 @@ export default async function Dashboard() {
     const b = before.get(id);
     return b && Number(b.shares) === Number(sharesNow) && Number(b.price_local) > 0 ? Number(priceNow) / Number(b.price_local) - 1 : null;
   };
-  const benches = chosenBenchLines(series, chosen);
+  // Market benchmarks, plus the class portfolio (all students added together) when chosen
+  const benches = [
+    ...chosenBenchLines(series, chosen),
+    ...(chosen.includes(CLASS_LINE) && klass.length ? [{
+      id: "class", name: CLASS_LINE, colour: benchColour(CLASS_LINE),
+      points: klass.map((p) => ({ date: p.date, value: Number(p.cumulative_return) })),
+    }] : []),
+  ];
   const mine = board.rows.find((r) => r.participant_id === me.id);
   const total = board.rows.length;
   const prevRank = board.previous.find((r) => r.participant_id === me.id)?.rank_return ?? null;
@@ -101,7 +113,7 @@ export default async function Dashboard() {
             </Empty>
           )}
           <div className="mt-4 border-t border-line/70 pt-4">
-            <BenchmarkPicker available={availableBenchmarks(series)} chosen={chosen} />
+            <BenchmarkPicker available={[...availableBenchmarks(series), ...(klass.length ? [CLASS_LINE] : [])]} chosen={chosen} />
             {versus.length > 0 && (
               <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]" aria-label="Your return compared with each benchmark">
                 {versus.map((v) => (
@@ -161,11 +173,13 @@ export default async function Dashboard() {
           {holdings.length === 0 ? (
             <Empty title="No holdings yet">Your securities appear here once your first buy order has filled.</Empty>
           ) : (
+            <GainProvider>
             <ul className="-mx-5 divide-y divide-line/70">
               {holdings.map((h) => {
                 const s = secs.get(h.security_id);
                 const w = nav ? Number(h.value_usd) / Number(nav.nav) : 0;
                 const dc = dayChange(h.security_id, h.shares, h.price_local);
+                const gain = gainSincePurchase(h.value_usd, costs.get(h.security_id));
                 return (
                   <li key={h.security_id} className="flex items-center gap-3 px-5 py-3">
                     <div className="min-w-0 flex-1">
@@ -176,6 +190,10 @@ export default async function Dashboard() {
                       <div className="h-1.5 rounded-full bg-neutral-soft" aria-hidden><div className="h-1.5 rounded-full bg-accent" style={{ width: `${Math.min(100, w * 100)}%` }} /></div>
                       <p className="num mt-1 text-[12px] text-muted">{pct(w, 1)} of value</p>
                     </div>
+                    <div className="w-24 text-right">
+                      <p className="text-[12px] text-muted">since purchase</p>
+                      <p className="text-[13px]"><GainValue gain={gain} label={`${s?.name ?? h.security_id} since purchase`} /></p>
+                    </div>
                     <div className="text-right">
                       <p className="num font-semibold text-ink">{usd(h.value_usd, { decimals: 0 })}</p>
                       <p className="text-[13px]">{dc === null ? <span className="text-muted">{pct(w, 1)}</span> : <><Change value={dc} /> <span className="text-muted">day</span></>}</p>
@@ -184,9 +202,19 @@ export default async function Dashboard() {
                 );
               })}
             </ul>
+            </GainProvider>
           )}
         </Card>
 
+        <div className="grid content-start gap-4">
+        {nav && Number(nav.nav) > 0 && (
+          <Card title="Portfolio mix">
+            <PortfolioPie slices={pieSlices(holdings.map((h) => {
+              const s = secs.get(h.security_id);
+              return { id: h.security_id, label: ticker(s?.symbol, h.security_id), name: s?.name ?? h.security_id, value: Number(h.value_usd) };
+            }), Number(nav.cash))} />
+          </Card>
+        )}
         <Card title="Your orders" action={<Link href="/orders" className="text-sm font-medium text-accent hover:underline">All orders</Link>}>
           {orders.length === 0 ? (
             <Empty title="No orders yet">{tradeCta ? "Trading is open: place your first order." : continuous ? "Trading opens on launch day." : "Orders can be placed while a trading window is open."}</Empty>
@@ -209,6 +237,7 @@ export default async function Dashboard() {
             </ul>
           )}
         </Card>
+        </div>
       </div>
     </>
   );

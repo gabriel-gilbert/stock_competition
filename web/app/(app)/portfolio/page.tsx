@@ -1,5 +1,10 @@
 import Link from "next/link";
-import { getCorporateEntries, getCurrent, getDividendChoices, getLatestNav, getNavSeries, getRecentNavs, getSecuritiesByIds, getSettings } from "@/lib/data";
+import {
+  getCorporateEntries, getCurrent, getDividendChoices, getHoldingCosts, getLatestNav, getNavSeries, getPriceChanges,
+  getSecuritiesByIds, getSettings,
+} from "@/lib/data";
+import { gainSincePurchase } from "@/lib/gains";
+import { GainHeader, GainProvider, GainValue } from "@/components/gain";
 import { DividendChoice } from "@/components/dividend-choice";
 import { day, pct, price, shares, usd } from "@/lib/format";
 import { Badge, Card, Change, Empty, Notice, PageHeader, Table, btn, td, tdr, th, thr } from "@/components/ui";
@@ -31,19 +36,14 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
     );
   }
   const { history } = await searchParams;
-  const [nav, navs, actions, recent, choices, settings] = await Promise.all([
-    getLatestNav(me.id), getNavSeries(me.id), getCorporateEntries(me.id), getRecentNavs(me.id),
-    getDividendChoices(me.id), getSettings(comp.id),
+  const [nav, navs, actions, choices, settings, costs] = await Promise.all([
+    getLatestNav(me.id), getNavSeries(me.id), getCorporateEntries(me.id),
+    getDividendChoices(me.id), getSettings(comp.id), getHoldingCosts(me.id),
   ]);
   const tax = Number(settings?.dividend_tax_rate ?? 0);
   const taxText = tax > 0 ? `${pct(tax, 0)} tax is withheld from every dividend; you receive the rest. ` : "";
-  const secs = await getSecuritiesByIds((nav?.holdings ?? []).map((h) => h.security_id));
-  const before = new Map((recent[1]?.holdings ?? []).map((h) => [h.security_id, h]));
-  /** Price change since the previous valuation, only when the share count didn't change (a split would fake a move). */
-  const dayChange = (id: string, sharesNow: string, priceNow: string) => {
-    const b = before.get(id);
-    return b && Number(b.shares) === Number(sharesNow) && Number(b.price_local) > 0 ? Number(priceNow) / Number(b.price_local) - 1 : null;
-  };
+  const ids = (nav?.holdings ?? []).map((h) => h.security_id);
+  const [secs, moves] = await Promise.all([getSecuritiesByIds(ids), getPriceChanges(ids)]);
   const holdings = [...(nav?.holdings ?? [])].sort((a, b) => Number(b.value_usd) - Number(a.value_usd));
   const total = Number(nav?.nav ?? 0);
   const days = [...navs].reverse();
@@ -70,7 +70,7 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
             Your securities appear here once a buy order has filled at a market close.
           </Empty>
         ) : (
-          <>
+          <GainProvider>
           <ul className="-mx-5 divide-y divide-line/70 sm:hidden">
             {holdings.map((h) => {
               const s = secs.get(h.security_id);
@@ -85,9 +85,13 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
                   </div>
                   <div className="text-right">
                     <p className="num font-semibold text-ink">{usd(h.value_usd)}</p>
-                    {(() => { const dc = dayChange(h.security_id, h.shares, h.price_local); return dc === null ? null : (
-                      <p className="text-[13px] whitespace-nowrap"><Change value={dc} /> <span className="text-muted">day</span></p>
-                    ); })()}
+                    {moves.get(h.security_id) && (
+                      <p className="text-[13px] whitespace-nowrap"><Change value={moves.get(h.security_id)!.change} /> <span className="text-muted">last close</span></p>
+                    )}
+                    <p className="text-[13px] whitespace-nowrap">
+                      <GainValue gain={gainSincePurchase(h.value_usd, costs.get(h.security_id))} label={`${s?.name ?? h.security_id} since purchase`} />
+                      {" "}<span className="text-muted">since purchase</span>
+                    </p>
                     <p className="num text-[13px] whitespace-nowrap text-muted">{pct(Number(h.value_usd) / total, 1)} of value</p>
                   </div>
                 </li>
@@ -97,15 +101,16 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
             <li className="flex justify-between px-5 pt-3"><span className="font-bold text-ink">Total value</span><span className="num font-bold text-ink">{usd(nav?.nav)}</span></li>
           </ul>
           <div className="hidden sm:block">
-          <Table className="min-w-[940px]">
+          <Table className="min-w-[1040px]">
             <thead>
               <tr>
                 <th className={th}>Security</th>
                 <th className={thr}>Shares</th>
                 <th className={thr}>Close</th>
-                <th className={thr}>Day</th>
+                <th className={thr}>Last close</th>
                 <th className={thr}>FX to USD</th>
                 <th className={thr}>Value (USD)</th>
+                <th className={thr}><GainHeader /></th>
                 <th className={thr}>Weight</th>
                 <th className={thr}>Dividends</th>
               </tr>
@@ -124,9 +129,10 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
                       {price(h.price_local, h.currency)}
                       {h.price_date !== nav?.date && <p className="text-[12px] text-warn">close of {day(h.price_date, { year: false })}</p>}
                     </td>
-                    <td className={tdr}>{(() => { const dc = dayChange(h.security_id, h.shares, h.price_local); return dc === null ? "—" : <Change value={dc} />; })()}</td>
+                    <td className={tdr}>{(() => { const m = moves.get(h.security_id); return m ? <><Change value={m.change} /><p className="text-[12px] text-muted">{day(m.date, { year: false })}</p></> : "—"; })()}</td>
                     <td className={tdr}>{h.currency === "USD" ? "—" : Number(h.fx_usd_per_unit).toPrecision(5)}</td>
                     <td className={tdr + " font-semibold text-ink"}>{usd(h.value_usd)}</td>
+                    <td className={tdr}><GainValue gain={gainSincePurchase(h.value_usd, costs.get(h.security_id))} label={`${s?.name ?? h.security_id} since purchase`} /></td>
                     <td className={tdr}>{pct(Number(h.value_usd) / total, 1)}</td>
                     <td className={tdr}>
                       <DividendChoice securityId={h.security_id} name={s?.name ?? h.security_id} mode={choices.get(h.security_id) ?? "REINVEST"} />
@@ -138,6 +144,7 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
                 <td className={td}><p className="font-semibold text-ink">Cash</p><p className="text-[13px] text-muted">USD</p></td>
                 <td className={tdr} colSpan={4} />
                 <td className={tdr + " font-semibold text-ink"}>{usd(nav?.cash)}</td>
+                <td className={tdr} />
                 <td className={tdr}>{pct(Number(nav?.cash ?? 0) / total, 1)}</td>
                 <td className={tdr} />
               </tr>
@@ -146,13 +153,14 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
               <tr>
                 <td className="pt-3 font-bold text-ink" colSpan={5}>Total value</td>
                 <td className="num pt-3 text-right font-bold text-ink">{usd(nav?.nav)}</td>
+                <td />
                 <td className="num pt-3 text-right text-muted">100%</td>
                 <td />
               </tr>
             </tfoot>
           </Table>
           </div>
-          </>
+          </GainProvider>
         )}
       </Card>
 
