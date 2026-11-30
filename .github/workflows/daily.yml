@@ -32,3 +32,20 @@ jobs:
           fi
           # The job is idempotent, so a second attempt after a temporary failure is safe.
           python -m engine.db.daily || (echo "First attempt failed, retrying in 10 minutes"; sleep 600; python -m engine.db.daily)
+
+  # In a public repository GitHub switches off scheduled workflows after 60 days without commits, and a quiet
+  # stretch of the competition (holidays) can last that long. Switching them on every morning resets that count.
+  # On a workflow that is already on, this changes nothing.
+  keep-jobs-enabled:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Keep the scheduled workflows switched on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wf in daily.yml intraday.yml backup.yml; do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable" && echo "$wf: on"
+          done

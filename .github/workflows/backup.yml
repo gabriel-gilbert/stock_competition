@@ -1,6 +1,8 @@
 name: Weekly database backup
-# Supabase's free plan has no automatic backups. Every Sunday this saves a compressed copy of the
-# competition data as a private GitHub artifact, kept for 90 days.
+# Supabase's free plan has no automatic backups. Every Sunday this saves a compressed, ENCRYPTED copy of the
+# competition data as a GitHub artifact, kept for 90 days. The repository is public, so anyone with a GitHub
+# account can download the artifact: it is encrypted with the BACKUP_PASSPHRASE secret and is useless without it.
+# The unencrypted data never touches the disk. Restore: docs/DEPLOY.md ("Backups").
 on:
   schedule:
     - cron: "0 20 * * 0"
@@ -14,17 +16,25 @@ jobs:
       - name: Dump the database
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
+          set -o pipefail
           if [ -z "$DATABASE_URL" ]; then
             echo "DATABASE_URL secret is not set yet. Nothing to back up." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          if [ "${#BACKUP_PASSPHRASE}" -lt 20 ]; then
+            echo "BACKUP_PASSPHRASE secret is missing or shorter than 20 characters: no backup (never unencrypted)." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
           docker run --rm -e PGURL="$DATABASE_URL" postgres:17 \
-            sh -c 'pg_dump "$PGURL" --schema=public --no-owner --no-privileges' | gzip > "backup-$(date -u +%F).sql.gz"
-          ls -lh backup-*.sql.gz | tee -a "$GITHUB_STEP_SUMMARY"
+            sh -c 'pg_dump "$PGURL" --schema=public --no-owner --no-privileges' | gzip \
+            | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+                  --output "backup-$(date -u +%F).sql.gz.gpg" 3<<<"$BACKUP_PASSPHRASE"
+          ls -lh backup-*.sql.gz.gpg | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: database-backup
-          path: backup-*.sql.gz
+          path: backup-*.sql.gz.gpg
           retention-days: 90
           if-no-files-found: ignore

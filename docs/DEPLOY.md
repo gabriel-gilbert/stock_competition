@@ -109,7 +109,21 @@ Claude merges it into `main` only when you say so, then deletes the old branches
 ## Good to know
 - **Free Supabase projects pause after a week without activity.** The daily job keeps it active once it runs
   from main. If it ever pauses, "Restore" in the Supabase dashboard brings it back with all data.
-- **Backups:** `backup.yml` saves a copy of all competition data every week as a private GitHub artifact, kept for 90 days. Login accounts live in Supabase's separate `auth` area and are not in it; after a full restore, people would sign up again with the same emails.
+- **Backups:** `backup.yml` saves an **encrypted** copy of all competition data every Sunday as a GitHub artifact,
+  kept for 90 days. The repository is public, so anyone with a GitHub account can download the file; without the
+  passphrase it is useless. Login accounts live in Supabase's separate `auth` area and are not in it; after a full
+  restore, people would sign up again with the same emails.
+  - 🔑 **Passphrase (once):** make up a long passphrase (at least 20 characters, e.g. five random words), save it in
+    your password manager, then on this Mac run `! gh secret set BACKUP_PASSPHRASE` and paste it when asked.
+    **Lose it and the backups can't be opened.** Without the secret the backup job fails on purpose: it never
+    saves an unencrypted copy.
+  - **Restore:** GitHub → Actions → "Weekly database backup" → a run → download `database-backup` and unzip it.
+    Then `brew install gnupg` and `gpg -d backup-YYYY-MM-DD.sql.gz.gpg | gunzip > backup.sql` (asks for the passphrase).
+- **Public repository:** the code is public (it contains no secrets: those live only in GitHub secrets, Supabase
+  Vault and `.env`). GitHub Actions minutes are then free and unlimited. GitHub switches off scheduled workflows
+  in public repositories after 60 days without commits; the daily job switches them back on every morning
+  (`keep-jobs-enabled`). If GitHub ever emails that a workflow was disabled: Actions → the workflow →
+  **Enable workflow**.
 - **Size:** the catalog uses a few MB; prices are only stored for securities someone holds or ordered. Far below
   the free 500 MB.
 - **Demo and practice competitions** are local only; they are not created online.
