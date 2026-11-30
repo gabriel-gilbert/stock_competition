@@ -20,6 +20,8 @@ describe("plain error messages", () => {
     expect(plainReason("INSUFFICIENT_SHARES: selling 1000000, holding 394"))
       .toBe("You hold 394 shares; your sell orders would sell 1,000,000.");
     expect(plainReason("MAX_HOLDINGS: would hold 11 securities (max 10)")).toBe("This would give you 11 holdings; the maximum is 10.");
+    expect(plainReason("LOW_VOLUME: trades about USD 7,575 a day, the minimum is USD 1,000,000"))
+      .toBe("This security trades only about $7,575 a day; you can only buy securities that trade at least $1,000,000 a day. You can still sell it.");
   });
   it("never returns an empty message", () => {
     expect(plainError("")).toMatch(/went wrong/);

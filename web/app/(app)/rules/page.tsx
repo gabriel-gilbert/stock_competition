@@ -27,6 +27,9 @@ export default async function Rules() {
         <>Everyone starts with <strong>{usd(s.starting_capital, { decimals: 0 })}</strong> of virtual cash, credited when an organizer approves you.</>,
         <>You may hold at most <strong>{s.max_holdings} securities</strong> at a time{s.max_position_weight ? <>, and no more than {pct(s.max_position_weight, 0)} of your capital in one</> : ""}.</>,
         <>You can trade {kinds} listed on the allowed exchanges, from the Securities page. No crypto, futures or options; no short selling and no borrowing.</>,
+        ...(Number(s.min_daily_value_usd) > 0 ? [
+          <>You can only buy securities that trade at least <strong>{usd(s.min_daily_value_usd, { decimals: 0 })} a day</strong> on average, so prices stay realistic. You can always sell what you hold.</>,
+        ] : []),
         <>Cash is held in US dollars only. A trade in another currency converts at that day&apos;s ECB reference rate.</>,
         s.fractional_shares
           ? <>Fractional shares are allowed: you <strong>buy an amount in USD</strong> and <strong>sell a number of shares</strong> (fractions allowed) or everything.</>

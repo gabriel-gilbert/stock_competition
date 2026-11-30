@@ -82,6 +82,9 @@ describe("compact market caps", () => {
     expect(usdCompact(1_200_000_000)).toBe("$1.20B");
     expect(usdCompact(345_000_000)).toBe("$345M");
     expect(usdCompact(12_300_000_000)).toBe("$12.3B");
+    expect(usdCompact(7_575)).toBe("$7.58K");
+    expect(usdCompact(250_000)).toBe("$250K");
+    expect(usdCompact(999)).toBe("$999");
     expect(usdCompact(null)).toBe("n/a");
   });
 });

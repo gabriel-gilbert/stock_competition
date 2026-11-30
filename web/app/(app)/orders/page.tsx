@@ -3,6 +3,7 @@ import { CalendarClock, CircleCheck } from "lucide-react";
 import {
   getCash, getCurrent, getExpectedFills, getNextCloses, getOrders, getPositions, getSecuritiesByIds, getSettings, getWindows,
 } from "@/lib/data";
+import { lowVolume } from "@/lib/volume";
 import { beijing, day, price, shares, until, usd } from "@/lib/format";
 import { plainReason } from "@/lib/errors";
 import { initialOpen, nextWindow, openWindow } from "@/lib/windows";
@@ -31,7 +32,8 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
   const byId = await getSecuritiesByIds([...positions.map((p) => p.security_id), ...(sp.security ? [sp.security] : [])]);
   // "Buy" link from the Securities page: pre-select that security if it can be bought here
   const pre = sp.security ? byId.get(sp.security) : undefined;
-  const initialBuy = pre && pre.eligible && (settings?.allowed_kinds ?? []).includes(pre.kind) ? {
+  const initialBuy = pre && pre.eligible && (settings?.allowed_kinds ?? []).includes(pre.kind)
+    && !lowVolume(pre.security_quotes, settings?.min_daily_value_usd) ? {
     id: pre.id, name: pre.name, symbol: pre.symbol, currency: pre.currency, mic: pre.mic, exchange: pre.exchanges?.name ?? pre.mic,
     lastPrice: pre.security_quotes?.last_price ?? null, priceCurrency: pre.security_quotes?.price_currency ?? null,
     priceAt: pre.security_quotes?.price_at ?? null,

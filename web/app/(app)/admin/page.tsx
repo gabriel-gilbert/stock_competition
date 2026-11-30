@@ -184,6 +184,7 @@ async function SettingsTab({ competitionId }: { competitionId: string }) {
     allow_historical_prices: s.allow_historical_prices, max_stale_days: s.max_stale_days, max_fill_delay_days: s.max_fill_delay_days,
     risk_penalty_lambda: s.risk_penalty_lambda, min_risk_observations: s.min_risk_observations, annualization_days: s.annualization_days,
     allowed_kinds: s.allowed_kinds, holdings_visibility: s.holdings_visibility, holdings_delay_days: s.holdings_delay_days, class_delay_days: s.class_delay_days, leaderboard_public: s.leaderboard_public,
+    min_daily_value_usd: s.min_daily_value_usd,
   };
   const num = (name: keyof typeof original, label: string, hint?: string, step = "any") => (
     <Field label={label} htmlFor={name} hint={hint}>
@@ -235,6 +236,7 @@ async function SettingsTab({ competitionId }: { competitionId: string }) {
             {num("max_position_weight", "Maximum weight of one position", "A fraction, e.g. 0.25 for 25%. Empty = no limit.")}
             {num("transaction_cost_bps", "Transaction cost (basis points)", "5 bps = 0.05% of the trade value.")}
             {num("transaction_cost_cap_usd", "Maximum fee per trade (USD)", "Empty = no maximum.")}
+            {num("min_daily_value_usd", "Minimum traded per day (USD)", "Securities that trade less (3-month average) can't be bought; selling is always allowed. 0 = off.", "1")}
             <div className="sm:col-span-2">
               <p className={field.label}>Allowed security types</p>
               <div className="flex flex-wrap gap-4">

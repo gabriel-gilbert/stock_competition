@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+import fs from "node:fs";
+import path from "node:path";
 import { login, results, switchCompetition } from "./helpers";
 
 // Uses the practice competition. Works with only its securities, or with the full catalog
@@ -83,5 +86,45 @@ test("an organizer's block stops new buys, but holders can still sell", async ({
   } finally {
     await toggle("Allow");
     await admin.close();
+  }
+});
+
+test("a low-volume security can't be bought, but a holder can still sell it", async ({ page, browser }) => {
+  // Give Toyota (held by Chen, not by Alice) a daily traded value under the USD 1M minimum. LOCAL database only.
+  const root = Object.fromEntries(fs.readFileSync(path.join(__dirname, "..", "..", "..", ".env"), "utf8").trim().split("\n")
+    .filter((l) => l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
+  test.skip(!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(root.SUPABASE_URL ?? ""), "needs the local database");
+  const admin = createClient(root.SUPABASE_URL, root.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+  const before = (await admin.from("security_quotes").select("*").eq("security_id", "XTKS:7203").maybeSingle()).data;
+  const set = await admin.from("security_quotes").upsert({ security_id: "XTKS:7203", avg_daily_value_usd: 250000 });
+  expect(set.error).toBeNull();
+  try {
+    await login(page, "alice@demo.local");
+    await switchCompetition(page, /Practice/);
+    await page.goto("/securities?q=toyota");
+    const row = page.locator("tbody tr", { hasText: "7203.T" });
+    await expect(row).toContainText("$250K");
+    await expect(row).toContainText("Low volume");
+    await expect(row.getByRole("link", { name: "Buy" })).toHaveCount(0);
+    await page.goto("/orders");
+    await page.fill("#security", "toyota");
+    await expect(results(page)).toContainText("No tradable security matches");
+
+    const chen = await browser.newPage();  // Chen holds Toyota: selling is never checked
+    await login(chen, "chen@demo.local");
+    await switchCompetition(chen, /Practice/);
+    await chen.goto("/orders");
+    await chen.getByRole("radio", { name: "Sell" }).click();
+    const v = await chen.locator("#security-sell option", { hasText: "Toyota" }).first().getAttribute("value");
+    await chen.selectOption("#security-sell", v!);
+    await chen.fill("#quantity", "1");
+    await chen.click("button:has-text('Place sell order')");
+    await expect(chen.getByTestId("form-result")).toContainText("Order accepted");
+    await chen.locator("tbody tr").filter({ hasText: "Sell XTKS:7203" }).filter({ hasText: "1 shares" }).first()
+      .getByRole("button", { name: "Cancel" }).click();
+    await chen.close();
+  } finally {
+    if (before) await admin.from("security_quotes").update({ avg_daily_value_usd: before.avg_daily_value_usd }).eq("security_id", "XTKS:7203");
+    else await admin.from("security_quotes").delete().eq("security_id", "XTKS:7203");
   }
 });

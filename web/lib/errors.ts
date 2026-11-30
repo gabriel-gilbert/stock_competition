@@ -33,6 +33,7 @@ const PLAIN: Record<string, string> = {
   INSUFFICIENT_SHARES: "You don't hold enough shares for this sell.",
   DUPLICATE_SELL: "A 'sell all' order already covers this security.",
   POSITION_LIMIT: "This exceeds the maximum weight for one position.",
+  LOW_VOLUME: "This security trades too little each day to be bought in this competition. You can still sell it.",
 };
 
 function sentence(s: string): string {
@@ -49,6 +50,8 @@ const NUMERIC: [RegExp, (...m: string[]) => string][] = [
     (total, avail) => `You have ${money(avail)} available, but your buys in this window would total ${money(total)}.`],
   [/^INSUFFICIENT_SHARES: selling ([\d.]+), holding ([\d.]+)$/,
     (sell, hold) => `You hold ${qty(hold)} shares; your sell orders would sell ${qty(sell)}.`],
+  [/^LOW_VOLUME: trades about USD ([\d,]+) a day, the minimum is USD ([\d,]+)$/,
+    (v, min) => `This security trades only about $${v} a day; you can only buy securities that trade at least $${min} a day. You can still sell it.`],
   [/^MAX_HOLDINGS: would hold (\d+) securities \(max (\d+)\)$/,
     (n, max) => `This would give you ${n} holdings; the maximum is ${max}.`],
 ];

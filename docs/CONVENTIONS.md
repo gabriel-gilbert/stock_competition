@@ -39,6 +39,7 @@ This document describes how the engine (`engine/`) calculates everything. Organi
 - If a buy finds less cash than ordered at its close, it executes with **all the cash available** at that moment.
 - An order can be cancelled until its market closes.
 - Blocked securities can't be **bought**, but holders can always **sell** them.
+- **Minimum volume:** a buy is refused (`LOW_VOLUME`) when the security's average daily traded value (3 months, in USD, from the morning catalog) is under `min_daily_value_usd` (default USD 1,000,000; 0 = off). Exactly the minimum is allowed; no figure is allowed; sells are never checked. The figure used is the latest snapshot at submission time.
 
 ## Monthly trading windows (`trading_mode = WINDOWS`, the demo)
 - Orders are accepted only while a window is open. The server's clock decides, not the student's browser.

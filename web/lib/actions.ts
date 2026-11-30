@@ -192,7 +192,7 @@ const SETTING_KINDS: Record<string, "number" | "boolean" | "text" | "kinds" | "d
   max_stale_days: "number", max_fill_delay_days: "number", risk_penalty_lambda: "number",
   min_risk_observations: "number", annualization_days: "number", holdings_visibility: "text", holdings_delay_days: "number", class_delay_days: "number",
   leaderboard_public: "boolean", launch_date: "text", initial_deadline: "datetime", starting_capital: "number",
-  initial_price_mode: "text", allowed_kinds: "kinds",
+  initial_price_mode: "text", allowed_kinds: "kinds", min_daily_value_usd: "number",
 };
 
 export async function updateSettings(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -281,7 +281,7 @@ export async function findSecurities(q: string): Promise<SecurityOption[]> {
   if (!comp || q.trim().length < 1) return [];
   const settings = await getSettings(comp.id);
   const r = await searchSecurities({ dataset: comp.dataset, q, pageSize: 20,
-    tradableOnly: { kinds: (settings?.allowed_kinds ?? []) as string[] } });
+    tradableOnly: { kinds: (settings?.allowed_kinds ?? []) as string[], minDailyValue: Number(settings?.min_daily_value_usd ?? 0) } });
   return r.rows.map((s) => ({
     id: s.id, name: s.name, symbol: s.symbol, currency: s.currency, mic: s.mic, exchange: s.exchanges?.name ?? s.mic,
     lastPrice: s.security_quotes?.last_price ?? null, priceCurrency: s.security_quotes?.price_currency ?? null,

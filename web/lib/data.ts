@@ -207,29 +207,32 @@ export function feedFor(dataset: string) {
   return dataset === "SYNTHETIC" ? "SYNTHETIC" : dataset === "TEST" ? "TEST" : "YAHOO";
 }
 
-export type Quote = { market_cap_usd: number | null; last_price: number | null; price_currency: string | null; price_at: string | null };
+export type Quote = { market_cap_usd: number | null; last_price: number | null; price_currency: string | null; price_at: string | null;
+  avg_daily_value_usd?: number | null };
 export type SecurityRow = Security & { exchanges: { name: string } | null; security_quotes: Quote | null };
 
-const SECURITY_COLUMNS = "*, exchanges(name), security_quotes(market_cap_usd, last_price, price_currency, price_at)";
+const SECURITY_COLUMNS = "*, exchanges(name), security_quotes(market_cap_usd, last_price, price_currency, price_at, avg_daily_value_usd)";
 
 /** Search the catalog (~30,000 securities) in the database, ranked: exact symbol first, then bigger
  *  companies first, each company's home market before its second listings. One page at a time. */
 export const searchSecurities = cache(async (opts: {
   dataset: string; q?: string; kind?: string; mic?: string; page?: number; pageSize?: number;
-  tradableOnly?: { kinds: string[] };
+  tradableOnly?: { kinds: string[]; minDailyValue?: number };
 }) => {
   const sb = await supabaseServer();
   const size = opts.pageSize ?? 25;
   const page = Math.max(1, opts.page ?? 1);
   const { data } = await sb.rpc("search_securities", {
     p_q: (opts.q ?? "").slice(0, 60), p_feed: feedFor(opts.dataset), p_kind: opts.kind || undefined,
-    p_mic: opts.mic || undefined, p_tradable_kinds: opts.tradableOnly?.kinds, p_limit: size, p_offset: (page - 1) * size,
+    p_mic: opts.mic || undefined, p_tradable_kinds: opts.tradableOnly?.kinds, p_min_daily_value: opts.tradableOnly?.minDailyValue,
+    p_limit: size, p_offset: (page - 1) * size,
   });
   const rows: SecurityRow[] = (data ?? []).map((r) => ({
     id: r.id, symbol: r.symbol, mic: r.mic, currency: r.currency, name: r.name, kind: r.kind as Security["kind"],
     eligible: r.eligible, exchanges: r.exchange_name ? { name: r.exchange_name } : null,
-    security_quotes: r.last_price !== null || r.market_cap_usd !== null
-      ? { market_cap_usd: r.market_cap_usd, last_price: r.last_price, price_currency: r.price_currency, price_at: r.price_at }
+    security_quotes: r.last_price !== null || r.market_cap_usd !== null || r.avg_daily_value_usd !== null
+      ? { market_cap_usd: r.market_cap_usd, last_price: r.last_price, price_currency: r.price_currency, price_at: r.price_at,
+          avg_daily_value_usd: r.avg_daily_value_usd }
       : null,
   }) as SecurityRow);
   return { rows, total: Number(data?.[0]?.total ?? 0), page, pageSize: size };

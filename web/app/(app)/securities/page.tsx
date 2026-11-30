@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { getCurrent, getExchanges, getLastCloses, getSecurityRequests, getSettings, searchSecurities } from "@/lib/data";
+import { lowVolume } from "@/lib/volume";
 import { beijing, day, price, usdCompact } from "@/lib/format";
 import { requestSecurity } from "@/lib/actions";
 import { ActionForm, Submit } from "@/components/form";
@@ -29,7 +30,8 @@ export default async function Securities({ searchParams }: { searchParams: Promi
     getSecurityRequests(true),
   ]);
   const kinds: string[] = settings?.allowed_kinds ?? [];
-  const needCloses = result.rows.filter((s) => !s.security_quotes).map((s) => s.id);
+  const minValue = Number(settings?.min_daily_value_usd ?? 0);
+  const needCloses = result.rows.filter((s) => !s.security_quotes?.last_price).map((s) => s.id);
   const closes = await getLastCloses(needCloses); // demo/practice securities without a catalog snapshot
   const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
   const link = (p: number) => {
@@ -85,7 +87,8 @@ export default async function Securities({ searchParams }: { searchParams: Promi
               {result.rows.map((s) => {
                 const q = s.security_quotes;
                 const c = closes.get(s.id);
-                const allowed = s.eligible && kinds.includes(s.kind);
+                const low = lowVolume(q, minValue);
+                const allowed = s.eligible && kinds.includes(s.kind) && !low;
                 return (
                   <li key={s.id} className="flex items-center gap-3 px-5 py-3">
                     <div className="min-w-0 flex-1">
@@ -94,28 +97,30 @@ export default async function Securities({ searchParams }: { searchParams: Promi
                       <p className="num text-[13px] text-ink-2">
                         {q?.last_price ? price(q.last_price, q.price_currency) : c ? price(c.close, s.currency) : ""}
                         {q?.market_cap_usd ? ` · ${usdCompact(q.market_cap_usd)}` : ""}
+                        {q?.avg_daily_value_usd != null ? ` · ${usdCompact(q.avg_daily_value_usd)}/day` : ""}
                       </p>
                     </div>
                     {allowed
                       ? <Link href={`/orders?security=${encodeURIComponent(s.id)}`} className={btn.small}>Buy</Link>
-                      : <Badge>Not allowed</Badge>}
+                      : <Badge>{low && s.eligible && kinds.includes(s.kind) ? "Low volume" : "Not allowed"}</Badge>}
                   </li>
                 );
               })}
             </ul>
             <div className="hidden sm:block">
-            <Table className="min-w-[580px]">
+            <Table className="min-w-[680px]">
               <thead>
                 <tr>
                   <th className={th}>Security</th>
-                  <th className={thr}>Market cap</th><th className={thr}>Last price</th><th className={th + " text-right"}>Trade</th>
+                  <th className={thr}>Market cap</th><th className={thr}>Traded / day</th><th className={thr}>Last price</th><th className={th + " text-right"}>Trade</th>
                 </tr>
               </thead>
               <tbody>
                 {result.rows.map((s) => {
                   const q = s.security_quotes;
                   const c = closes.get(s.id);
-                  const allowed = s.eligible && kinds.includes(s.kind);
+                  const low = lowVolume(q, minValue);
+                  const allowed = s.eligible && kinds.includes(s.kind) && !low;
                   return (
                     <tr key={s.id}>
                       <td className={td}>
@@ -123,6 +128,7 @@ export default async function Securities({ searchParams }: { searchParams: Promi
                         <p className="text-[13px] text-muted">{s.symbol} · {s.exchanges?.name ?? s.mic} · {KIND_LABEL[s.kind] ?? s.kind}</p>
                       </td>
                       <td className={tdr}>{q?.market_cap_usd ? usdCompact(q.market_cap_usd) : <span className="text-muted">—</span>}</td>
+                      <td className={tdr}>{q?.avg_daily_value_usd != null ? usdCompact(q.avg_daily_value_usd) : <span className="text-muted">—</span>}</td>
                       <td className={tdr}>
                         {q?.last_price ? (
                           <>{price(q.last_price, q.price_currency)}<p className="text-[12px] text-muted">{q.price_at ? beijing(q.price_at).replace(" Beijing", "") : ""}</p></>
@@ -133,7 +139,7 @@ export default async function Securities({ searchParams }: { searchParams: Promi
                       <td className={td + " text-right"}>
                         {allowed
                           ? <Link href={`/orders?security=${encodeURIComponent(s.id)}`} className={btn.small}>Buy</Link>
-                          : <Badge>Not allowed</Badge>}
+                          : <Badge>{low && s.eligible && kinds.includes(s.kind) ? "Low volume" : "Not allowed"}</Badge>}
                       </td>
                     </tr>
                   );
