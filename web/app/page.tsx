@@ -17,7 +17,7 @@ export default async function Home() {
 
   const facts = [
     { title: "Real global markets", text: "Stocks and ETFs from the US, Europe and Asia, valued at their real official closing prices." },
-    { title: `${capital} each`, text: `${windowsMode ? "An initial portfolio, then one trading window a month" : "Trade at any time from launch day"}. Up to ${settings?.max_holdings ?? 10} holdings, no short selling.` },
+    { title: `${capital} each`, text: `${windowsMode ? "An initial portfolio, then one trading window a month" : "Trade at any time from launch day"}. Up to ${settings?.max_holdings ?? 20} holdings, no short selling.` },
     { title: "Three leaderboards", text: "Total return, a risk-adjusted score, and the two combined, with market benchmarks to beat." },
   ];
 
