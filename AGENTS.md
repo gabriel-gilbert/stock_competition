@@ -78,6 +78,9 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 - GitHub's scheduled workflows are best effort: hours late or skipped (25 Nov 2026). Anything time-critical needs a reliable trigger (Supabase pg_cron → workflow_dispatch) and a catch-up path.
 - Setup steps with secrets need an unmistakable placeholder (`PASTE-TOKEN-HERE`): with `'github_pat_...'` the token went into Vault's unencrypted name column. Verify secrets by booleans/lengths only, never by printing a text column.
 - A `DATABASE_URL` exported in the terminal overrides `.env`, and a `#` in the password cut it short there. Tests refuse non-local databases, so set the local URL explicitly when running them.
+- Before making a repo public, check what Actions exposes, not only the code: the weekly backup artifact was an unencrypted copy of the competition (names, trades, invite codes) downloadable by any GitHub user. Backups are now encrypted.
+- London "0xxx.L" lines (foreign stocks on the LSE international order book, e.g. 0QZI.L = Meta in USD) have no real London close on Yahoo: the day's value keeps moving for hours after 16:30 and follows New York. A fill there depends on when the job ran (Will's #4: 593.09 used, later 592.85).
+- pg_net (0.20) has only GET, POST and DELETE: GitHub's PUT endpoints (e.g. enable a workflow) can't be called from Supabase.
 
 ## Current state
 - **Done:** Milestones 1–5. Online: Supabase `emf-challenge`, website https://stock-competition-nine.vercel.app/, GitHub jobs on main. Trial competition `trial-2026` running.
@@ -86,9 +89,11 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
   - Classmates' holdings and trades after 14 days; class portfolio (live return, composition after 7 days).
   - 8 market benchmarks as unranked leaderboard rows and chart lines, chosen by each student.
   - Supabase's timer starts the GitHub jobs on time (token in Vault, tested 25 Nov: GitHub answered 204); catch-up option for missed runs.
+  - Repository public since 30 Nov (Actions minutes free); weekly backups encrypted with `BACKUP_PASSPHRASE` (GitHub secret, copy in `.env`); the daily job re-enables the scheduled workflows.
+  - Audit of the trial's 35 orders (30 Nov): all at the right close, price, FX and fee, except Will's 0QZI.L (see Lessons).
   - Tests: 272 Python (plus 11 live checks), 28 unit and 25 browser tests.
 - **In progress:** the trial with one organizer and two players.
-- **Next:** check tomorrow that the 00:30 UTC run and the Asia runs start on time; the user changes the database password (letters and digits only) in Supabase, `.env` and the GitHub secret, and removes the old `DATABASE_URL` from the terminal profile; the Fudan/EMF logo file.
+- **Next:** decide on the 457 London "0xxx.L" lines (block new buys?) and Will's ~USD 40; the user copies `BACKUP_PASSPHRASE` from `.env` into a password manager and checks the expiry of the GitHub token in Supabase Vault; check after the next daily run that `keep-jobs-enabled` is green; the user changes the database password (letters and digits only) in Supabase, `.env` and the GitHub secret, and removes the old `DATABASE_URL` from the terminal profile; the Fudan/EMF logo file.
 
 ## Decisions
 | Date | Decision | Why |
@@ -147,3 +152,4 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 | 2026-11-25 | The Rules page is one page with four sections (no boxes, no "settings version" line) | User's request |
 | 2026-11-25 | Supabase pg_cron + pg_net start the GitHub workflows (workflow_dispatch) at the scheduled times; GitHub's cron stays as backup; the fine-grained token (Actions read/write, this repo only) lives only in Supabase Vault | GitHub's timer skipped/delayed runs; free and reliable; a doubled run is harmless (locked, idempotent) |
 | 2026-11-25 | The order job has a catch-up window (`--lookback-hours`, max 20) for manual runs | Orders always fill at the right close, even when a run is missed |
+| 2026-11-30 | Repository public; backup artifacts encrypted (gpg AES256, `BACKUP_PASSPHRASE`), the job refuses to run without it; daily job re-enables the scheduled workflows | Free unlimited Actions minutes for 100 students; the code has no secrets; public artifacts are downloadable; GitHub disables schedules in public repos after 60 days without commits |

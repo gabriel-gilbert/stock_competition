@@ -2,6 +2,12 @@
 
 Newest entries first.
 
+## 2026-11-30 · branch: fix/public-repo (merged)
+- Audited all 35 trial orders (Gab 19, Will 16) against the official exchange calendars, a fresh Yahoo download, ECB rates and the fee rule: 32 of 33 fills exact, both rejections correct. Will's 0QZI.L buy used 593.09; Yahoo later corrected it to 592.85 (~USD 40). Cause: London "0xxx.L" lines follow New York and have no final London close.
+- Checked the free limits for 100 students for a year: Supabase (39 MB of 500 MB), Vercel Hobby and GitHub are enough; email confirmation was switched off by the user (Supabase's built-in email sends only a few per hour).
+- Made the repository public (unlimited free Actions minutes). Before that: backups encrypted (tested round trip, wrong passphrase, missing passphrase, unreachable database), the old unencrypted backup deleted, the history checked for secrets (none), and a daily step that re-enables the scheduled workflows.
+- Next: decision on the 0xxx.L lines; passphrase into a password manager; GitHub token expiry.
+
 ## 2026-11-25 (evening) · branches: fix/fx-duplicate (merged), fix/reliable-schedule
 - Fix (merged into main with the user's OK): the exchange-rate update crashed when the ECB source (Frankfurter) also returned the business day before a weekend start date; it then tried to store a rate twice. This broke the online runs of 24 Nov 20:04 UTC and 25 Nov 08:55 UTC.
 - GitHub's schedule was unreliable: the morning run started 8.5 h late and the three Asia runs of 25 Nov never started, so a student's SK hynix order waited. A catch-up run (`--lookback-hours 12`, started by hand from the branch) executed the 4 waiting Asian orders at the correct 25 Nov close (000660 at KRW 1,030,000, checked against Yahoo).
