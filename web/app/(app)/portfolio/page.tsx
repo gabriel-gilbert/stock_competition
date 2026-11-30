@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { getCorporateEntries, getCurrent, getLatestNav, getNavSeries, getRecentNavs, getSecuritiesByIds } from "@/lib/data";
+import { getCorporateEntries, getCurrent, getDividendChoices, getLatestNav, getNavSeries, getRecentNavs, getSecuritiesByIds, getSettings } from "@/lib/data";
+import { DividendChoice } from "@/components/dividend-choice";
 import { day, pct, price, shares, usd } from "@/lib/format";
 import { Badge, Card, Change, Empty, Notice, PageHeader, Table, btn, td, tdr, th, thr } from "@/components/ui";
 
@@ -30,9 +31,12 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
     );
   }
   const { history } = await searchParams;
-  const [nav, navs, actions, recent] = await Promise.all([
+  const [nav, navs, actions, recent, choices, settings] = await Promise.all([
     getLatestNav(me.id), getNavSeries(me.id), getCorporateEntries(me.id), getRecentNavs(me.id),
+    getDividendChoices(me.id), getSettings(comp.id),
   ]);
+  const tax = Number(settings?.dividend_tax_rate ?? 0);
+  const taxText = tax > 0 ? `${pct(tax, 0)} tax is withheld from every dividend; you receive the rest. ` : "";
   const secs = await getSecuritiesByIds((nav?.holdings ?? []).map((h) => h.security_id));
   const before = new Map((recent[1]?.holdings ?? []).map((h) => [h.security_id, h]));
   /** Price change since the previous valuation, only when the share count didn't change (a split would fake a move). */
@@ -75,6 +79,9 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-ink">{s?.name ?? h.security_id}</p>
                     <p className="num text-[13px] text-muted">{shares(h.shares)} sh × {price(h.price_local, h.currency)}</p>
+                    <div className="mt-1.5 flex items-center gap-2 text-[12px] text-muted">
+                      Dividends <DividendChoice securityId={h.security_id} name={s?.name ?? h.security_id} mode={choices.get(h.security_id) ?? "REINVEST"} />
+                    </div>
                   </div>
                   <div className="text-right">
                     <p className="num font-semibold text-ink">{usd(h.value_usd)}</p>
@@ -90,7 +97,7 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
             <li className="flex justify-between px-5 pt-3"><span className="font-bold text-ink">Total value</span><span className="num font-bold text-ink">{usd(nav?.nav)}</span></li>
           </ul>
           <div className="hidden sm:block">
-          <Table className="min-w-[820px]">
+          <Table className="min-w-[940px]">
             <thead>
               <tr>
                 <th className={th}>Security</th>
@@ -100,6 +107,7 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
                 <th className={thr}>FX to USD</th>
                 <th className={thr}>Value (USD)</th>
                 <th className={thr}>Weight</th>
+                <th className={thr}>Dividends</th>
               </tr>
             </thead>
             <tbody>
@@ -120,6 +128,9 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
                     <td className={tdr}>{h.currency === "USD" ? "—" : Number(h.fx_usd_per_unit).toPrecision(5)}</td>
                     <td className={tdr + " font-semibold text-ink"}>{usd(h.value_usd)}</td>
                     <td className={tdr}>{pct(Number(h.value_usd) / total, 1)}</td>
+                    <td className={tdr}>
+                      <DividendChoice securityId={h.security_id} name={s?.name ?? h.security_id} mode={choices.get(h.security_id) ?? "REINVEST"} />
+                    </td>
                   </tr>
                 );
               })}
@@ -128,6 +139,7 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
                 <td className={tdr} colSpan={4} />
                 <td className={tdr + " font-semibold text-ink"}>{usd(nav?.cash)}</td>
                 <td className={tdr}>{pct(Number(nav?.cash ?? 0) / total, 1)}</td>
+                <td className={tdr} />
               </tr>
             </tbody>
             <tfoot>
@@ -135,6 +147,7 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
                 <td className="pt-3 font-bold text-ink" colSpan={5}>Total value</td>
                 <td className="num pt-3 text-right font-bold text-ink">{usd(nav?.nav)}</td>
                 <td className="num pt-3 text-right text-muted">100%</td>
+                <td />
               </tr>
             </tfoot>
           </Table>
@@ -180,7 +193,7 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
         <Card title="Dividends and splits" className="lg:col-span-2">
           {actions.length === 0 ? (
             <Empty title="None received yet">
-              Dividends are reinvested automatically at the ex-date close. Splits adjust your shares; your value doesn&apos;t change.
+              Splits adjust your shares; your value doesn&apos;t change.
             </Empty>
           ) : (
             <ul className="-mx-5 divide-y divide-line/70">
@@ -198,6 +211,9 @@ export default async function Portfolio({ searchParams }: { searchParams: Promis
               ))}
             </ul>
           )}
+          <p className="mt-3 text-[13px] text-muted" data-testid="dividend-policy">
+            {taxText}For each holding you choose in the table above: dividends reinvested at the ex-date close (the default) or paid as cash.
+          </p>
         </Card>
       </div>
     </>

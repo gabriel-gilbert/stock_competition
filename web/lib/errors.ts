@@ -33,6 +33,7 @@ const PLAIN: Record<string, string> = {
   INSUFFICIENT_SHARES: "You don't hold enough shares for this sell.",
   DUPLICATE_SELL: "A 'sell all' order already covers this security.",
   POSITION_LIMIT: "This exceeds the maximum weight for one position.",
+  INVALID_MODE: "Choose Reinvest or Cash.",
   LOW_VOLUME: "This security trades too little each day to be bought in this competition. You can still sell it.",
 };
 

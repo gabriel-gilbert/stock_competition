@@ -39,7 +39,7 @@ def job_now(d: date):
 
 def build_twin(conn, **settings_kw):
     """The same competition twice: in the Python engine and in the database, run through 30 Jan."""
-    market = flat_market()
+    market = settings_kw.pop("market", None) or flat_market()
     windows = settings_kw.pop("windows", (WINDOW,))
     py = make_comp(market, windows=windows, participants=("p1",), **settings_kw)
     alloc = [("US:AAA", D("0.5")), ("US:BBB", D("0.3"))]

@@ -157,6 +157,19 @@ export async function cancelOrder(fd: FormData) {
   redirect("/orders?cancelled=1");
 }
 
+/** Reinvest or cash, per holding. On success the message is the mode now in force (the switch shows it). */
+export async function setDividendChoice(_: ActionState, fd: FormData): Promise<ActionState> {
+  const mode = str(fd, "mode");
+  if (mode !== "REINVEST" && mode !== "CASH") return fail("Choose Reinvest or Cash.");
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("set_dividend_choice", {
+    p_competition_id: await currentCompetitionId(), p_security_id: str(fd, "security"), p_mode: mode,
+  });
+  if (error) return fail(plainError(error.message));
+  revalidatePath("/portfolio");
+  return done(mode);
+}
+
 // ---- organizers -----------------------------------------------------------------------------
 
 async function adminRpc(fn: () => PromiseLike<{ error: { message: string } | null }>, ok: string): Promise<ActionState> {
@@ -192,7 +205,7 @@ const SETTING_KINDS: Record<string, "number" | "boolean" | "text" | "kinds" | "d
   max_stale_days: "number", max_fill_delay_days: "number", risk_penalty_lambda: "number",
   min_risk_observations: "number", annualization_days: "number", holdings_visibility: "text", holdings_delay_days: "number", class_delay_days: "number",
   leaderboard_public: "boolean", launch_date: "text", initial_deadline: "datetime", starting_capital: "number",
-  initial_price_mode: "text", allowed_kinds: "kinds", min_daily_value_usd: "number",
+  initial_price_mode: "text", allowed_kinds: "kinds", min_daily_value_usd: "number", dividend_tax_rate: "number",
 };
 
 export async function updateSettings(_: ActionState, fd: FormData): Promise<ActionState> {

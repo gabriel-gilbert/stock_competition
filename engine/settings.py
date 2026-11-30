@@ -65,6 +65,8 @@ class CompetitionSettings:
     annualization_days: int = 252
     # buys need at least this average daily traded value (USD); 0 = off. Sells are never checked.
     min_daily_value_usd: Decimal = Decimal("1000000")
+    # share of every dividend withheld as tax (everyone, benchmarks included); locked after launch
+    dividend_tax_rate: Decimal = Decimal("0.15")
     allowed_kinds: frozenset = field(
         default_factory=lambda: frozenset(
             {SecurityKind.EQUITY, SecurityKind.ETF, SecurityKind.LEVERAGED_ETF}
@@ -86,6 +88,8 @@ class CompetitionSettings:
             raise ValueError("transaction_cost_bps must be >= 0")
         if self.transaction_cost_cap_usd is not None and self.transaction_cost_cap_usd < 0:
             raise ValueError("transaction_cost_cap_usd must be >= 0")
+        if not (Decimal("0") <= self.dividend_tax_rate < Decimal("1")):
+            raise ValueError("dividend_tax_rate must be in [0, 1)")
         if self.min_daily_value_usd < 0:
             raise ValueError("min_daily_value_usd must be >= 0")
         if self.min_risk_observations < 2:

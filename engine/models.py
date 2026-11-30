@@ -87,6 +87,11 @@ class CorporateAction:
     source: str = "UNKNOWN"
 
 
+class DividendMode(str, Enum):
+    REINVEST = "REINVEST"  # default: new shares of the same security at the ex-date close
+    CASH = "CASH"  # paid into the USD cash balance
+
+
 class OrderSide(str, Enum):
     BUY = "BUY"
     SELL = "SELL"

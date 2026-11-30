@@ -66,7 +66,8 @@ export default async function Rules() {
       title: "Valuation",
       items: [
         <>Every morning (Beijing time, Tuesday to Saturday) each portfolio is valued at the previous official closes.</>,
-        <>Dividends are reinvested automatically in the same security at the ex-date close. Stock splits adjust your shares; your value doesn&apos;t change.</>,
+        <>{Number(s.dividend_tax_rate) > 0 ? <><strong>{pct(s.dividend_tax_rate, 0)} tax</strong> is withheld from every dividend (benchmarks included); you receive the rest. </> : null}
+          For each holding you choose on the Portfolio page: dividends <strong>reinvested</strong> in the same security at the ex-date close (the default) or <strong>paid as cash</strong>. A change counts for dividends whose ex-date close comes after it. Stock splits adjust your shares; your value doesn&apos;t change.</>,
         <>If a price is missing, the last known close is used and the day is marked provisional until the data arrives.</>,
         bps > 0
           ? <>Each trade costs <strong>{(bps / 100).toFixed(2)}% of its value</strong>{cap !== null && <>, at most <strong>{usd(cap)}</strong> per trade</>}, like a real broker.</>

@@ -101,11 +101,11 @@ def seed(conn: psycopg.Connection) -> str:
             # to continuous trading with fractional shares and a capped fee).
             "insert into public.competition_settings (competition_id, version, launch_date, initial_deadline, end_date, "
             "starting_capital, max_holdings, min_risk_observations, trading_mode, fractional_shares, "
-            "transaction_cost_bps, transaction_cost_cap_usd, initial_price_mode, min_daily_value_usd) "
-            "values (%s, 1, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            "transaction_cost_bps, transaction_cost_cap_usd, initial_price_mode, min_daily_value_usd, dividend_tax_rate) "
+            "values (%s, 1, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             [cid, s.launch_date, s.initial_deadline, s.end_date, s.starting_capital, s.max_holdings,
              s.min_risk_observations, s.trading_mode.value, s.fractional_shares, s.transaction_cost_bps,
-             s.transaction_cost_cap_usd, s.initial_price_mode.value, s.min_daily_value_usd])
+             s.transaction_cost_cap_usd, s.initial_price_mode.value, s.min_daily_value_usd, s.dividend_tax_rate])
         window_ids = {}
         for w in demo.WINDOWS:  # historical windows are inserted directly (admins can only create future ones)
             window_ids[w.id] = str(conn.execute(

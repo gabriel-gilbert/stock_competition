@@ -16,7 +16,7 @@ import psycopg
 from ..competition import Competition, DailyResult
 from ..ledger import EntryKind, LedgerEntry
 from ..marketdata import MarketData
-from ..models import (ActionKind, CorporateAction, DataException, Exchange, FxRate, Order, OrderKind,
+from ..models import (ActionKind, CorporateAction, DataException, DividendMode, Exchange, FxRate, Order, OrderKind,
                       OrderSide, OrderStatus, PriceBar, RiskFreeRate, Security, SecurityKind,
                       TradingWindow)
 from ..settings import CompetitionSettings, InitialPriceMode, TradingMode, WindowPriceMode
@@ -59,6 +59,7 @@ def load_settings(conn: psycopg.Connection, competition_id: str) -> CompetitionS
         min_risk_observations=r["min_risk_observations"], annualization_days=r["annualization_days"],
         allowed_kinds=frozenset(SecurityKind(k) for k in r["kinds"]),
         min_daily_value_usd=r["min_daily_value_usd"],
+        dividend_tax_rate=r["dividend_tax_rate"],
     )
 
 
@@ -153,7 +154,10 @@ def load_competition(conn: psycopg.Connection, competition_id: str) -> Loaded:
             [_holding_from_json(h) for h in r["holdings"]], r["status"],
             [_problem_from_json(p, pid) for p in r["problems"]])
 
-    comp = Competition.restore(settings, market, windows, names, entries, orders, snapshots, benchmarks)
+    choices = [(str(r["participant_id"]), r["security_id"], r["chosen_at"], DividendMode(r["mode"]))
+               for r in conn.execute("select * from public.dividend_choices where participant_id = any(%s) "
+                                     "order by chosen_at, id", [pids])]
+    comp = Competition.restore(settings, market, windows, names, entries, orders, snapshots, benchmarks, choices)
     return Loaded(
         competition_id=competition_id,
         comp=comp,

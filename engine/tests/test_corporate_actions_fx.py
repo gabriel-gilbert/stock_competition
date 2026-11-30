@@ -17,6 +17,8 @@ def div(sid, ex, amount, ccy="USD", aid=None):
 
 
 def started(m, alloc=(("US:AAA", "1"),), participants=("p1",), **kw):
+    # These tests check the dividend mechanics on GROSS amounts; the tax has its own tests (test_dividend_tax.py).
+    kw.setdefault("dividend_tax_rate", D("0"))
     c = make_comp(m, participants=participants, **kw)
     for p in participants:
         c.submit_initial_portfolio(p, [(s, D(w)) for s, w in alloc], SAT)

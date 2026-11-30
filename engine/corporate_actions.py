@@ -1,11 +1,13 @@
 """Dividends and splits, applied automatically from the corporate-action records.
 
 Policy (same for every participant):
-- Dividends are reinvested automatically into the same security at the ex-date close
-  (like a DRIP), so the dividend never shows up as an artificial gain or loss.
+- A tax (`dividend_tax_rate`, default 15%) is withheld from every dividend: everyone receives the rest.
+- Each participant chooses per security (decided 2026-11-30): REINVEST (default) into the same security at
+  the ex-date close (like a DRIP), or CASH into the USD balance. The choice that counts is the last one made
+  strictly before the ex-date close, so the result never depends on when the job runs. Benchmarks always
+  reinvest.
   Entitlement = shares held at the end of the day before the ex-date.
   Reinvested shares are fractional (8 decimals, rounded down); the leftover goes to cash.
-  Dividends are gross: withholding taxes are ignored (documented limitation).
   Exception: if the participant no longer holds the security at the end of the ex-date
   (they sold it all at that close), the dividend is paid as USD cash instead, so a sold
   position is never re-created (which could also break the 10-holding limit).
@@ -15,19 +17,24 @@ Policy (same for every participant):
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
+from typing import Callable, Optional
 
 from .ledger import EntryKind, Ledger, LedgerEntry
 from .marketdata import MarketData
-from .models import ActionKind, CorporateAction, DataException
+from .models import ActionKind, CorporateAction, DataException, DividendMode
 from .money import DRIP_SHARE, ZERO, cents_down, floor_to
 
 
 def apply_corporate_actions(
-    ledger: Ledger, participant_id: str, market: MarketData, through_date: date
+    ledger: Ledger, participant_id: str, market: MarketData, through_date: date,
+    tax_rate: Decimal = ZERO,
+    mode_for: Optional[Callable[[str, datetime], DividendMode]] = None,
 ) -> list[DataException]:
-    """Apply every not-yet-applied action with ex_date <= through_date. Returns data problems."""
+    """Apply every not-yet-applied action with ex_date <= through_date. Returns data problems.
+    `tax_rate`: share of each dividend withheld. `mode_for(security_id, ex_date_close)`: the participant's
+    choice in force at that moment (None = always reinvest)."""
     problems: list[DataException] = []
     actions: list[CorporateAction] = []
     for sec_id in ledger.securities_ever_held(participant_id):
@@ -71,19 +78,27 @@ def apply_corporate_actions(
             problems.append(DataException("MISSING_FX", f"No FX to process dividend {a.id}",
                                           a.security_id, a.ex_date, participant_id))
             continue
-        # Dividend cash expressed in the security's trading currency.
-        cash_local = entitled * a.amount * fx_div.usd_per_unit / fx_px.usd_per_unit
+        # Dividend cash expressed in the security's trading currency, after the tax.
+        cash_local = entitled * a.amount * fx_div.usd_per_unit / fx_px.usd_per_unit * (1 - tax_rate)
+        taxed = f", {(tax_rate * 100).normalize():f}% tax withheld" if tax_rate > 0 else ""
         if ledger.state(participant_id, through_date=a.ex_date).shares(a.security_id) <= 0:
             cash_usd = cents_down(cash_local * fx_px.usd_per_unit)
             ledger.append(LedgerEntry(participant_id, EntryKind.DIVIDEND_CASH, a.id, a.ex_date, at,
                                       a.security_id, ZERO, cash_usd, bar.close, fx_px.usd_per_unit,
-                                      f"dividend paid in cash: position sold at ex-date close"))
+                                      f"dividend paid in cash: position sold at ex-date close{taxed}"))
+            continue
+        if mode_for is not None and mode_for(a.security_id, at) == DividendMode.CASH:
+            cash_usd = cents_down(cash_local * fx_px.usd_per_unit)
+            ledger.append(LedgerEntry(participant_id, EntryKind.DIVIDEND_CASH, a.id, a.ex_date, at,
+                                      a.security_id, ZERO, cash_usd, bar.close, fx_px.usd_per_unit,
+                                      f"dividend {a.amount} {div_ccy}/share on {entitled} shares paid in cash "
+                                      f"(your choice){taxed}"))
             continue
         new_shares = floor_to(cash_local / bar.close, DRIP_SHARE)
         residual_usd = cents_down((cash_local - new_shares * bar.close) * fx_px.usd_per_unit)
         entries = [LedgerEntry(participant_id, EntryKind.DIVIDEND_REINVEST, a.id, a.ex_date, at,
                                a.security_id, new_shares, ZERO, bar.close, fx_px.usd_per_unit,
-                               f"dividend {a.amount} {div_ccy}/share on {entitled} shares reinvested")]
+                               f"dividend {a.amount} {div_ccy}/share on {entitled} shares reinvested{taxed}")]
         if residual_usd > 0:
             entries.append(LedgerEntry(participant_id, EntryKind.DIVIDEND_RESIDUAL_CASH, a.id,
                                        a.ex_date, at, a.security_id, ZERO, residual_usd,

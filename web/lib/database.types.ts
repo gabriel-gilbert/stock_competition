@@ -65,14 +65,14 @@ isOneToOne: false
                   ]
                 },"competition_settings": {
                   Row: {
-                    "allow_historical_prices": boolean,"allowed_kinds": (Database["public"]['Enums']["security_kind"])[],"annualization_days": number,"class_delay_days": number,"competition_id": string,"created_at": string,"created_by": string | null,"end_date": string | null,"fractional_shares": boolean,"holdings_delay_days": number,"holdings_visibility": Database["public"]['Enums']["visibility"],"id": number,"initial_deadline": string,"initial_price_mode": Database["public"]['Enums']["initial_price_mode"],"launch_date": string,"leaderboard_public": boolean,"max_fill_delay_days": number,"max_holdings": number,"max_position_weight": number | null,"max_stale_days": number,"min_daily_value_usd": number,"min_risk_observations": number,"risk_penalty_lambda": number,"starting_capital": number,"trading_mode": Database["public"]['Enums']["trading_mode"],"transaction_cost_bps": number,"transaction_cost_cap_usd": number | null,"version": number,"window_price_mode": Database["public"]['Enums']["window_price_mode"]
+                    "allow_historical_prices": boolean,"allowed_kinds": (Database["public"]['Enums']["security_kind"])[],"annualization_days": number,"class_delay_days": number,"competition_id": string,"created_at": string,"created_by": string | null,"dividend_tax_rate": number,"end_date": string | null,"fractional_shares": boolean,"holdings_delay_days": number,"holdings_visibility": Database["public"]['Enums']["visibility"],"id": number,"initial_deadline": string,"initial_price_mode": Database["public"]['Enums']["initial_price_mode"],"launch_date": string,"leaderboard_public": boolean,"max_fill_delay_days": number,"max_holdings": number,"max_position_weight": number | null,"max_stale_days": number,"min_daily_value_usd": number,"min_risk_observations": number,"risk_penalty_lambda": number,"starting_capital": number,"trading_mode": Database["public"]['Enums']["trading_mode"],"transaction_cost_bps": number,"transaction_cost_cap_usd": number | null,"version": number,"window_price_mode": Database["public"]['Enums']["window_price_mode"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "allow_historical_prices"?: boolean,"allowed_kinds"?: (Database["public"]['Enums']["security_kind"])[],"annualization_days"?: number,"class_delay_days"?: number,"competition_id": string,"created_at"?: string,"created_by"?: string | null,"end_date"?: string | null,"fractional_shares"?: boolean,"holdings_delay_days"?: number,"holdings_visibility"?: Database["public"]['Enums']["visibility"],"id"?: never,"initial_deadline": string,"initial_price_mode"?: Database["public"]['Enums']["initial_price_mode"],"launch_date": string,"leaderboard_public"?: boolean,"max_fill_delay_days"?: number,"max_holdings"?: number,"max_position_weight"?: number | null,"max_stale_days"?: number,"min_daily_value_usd"?: number,"min_risk_observations"?: number,"risk_penalty_lambda"?: number,"starting_capital"?: number,"trading_mode"?: Database["public"]['Enums']["trading_mode"],"transaction_cost_bps"?: number,"transaction_cost_cap_usd"?: number | null,"version": number,"window_price_mode"?: Database["public"]['Enums']["window_price_mode"]
+                    "allow_historical_prices"?: boolean,"allowed_kinds"?: (Database["public"]['Enums']["security_kind"])[],"annualization_days"?: number,"class_delay_days"?: number,"competition_id": string,"created_at"?: string,"created_by"?: string | null,"dividend_tax_rate"?: number,"end_date"?: string | null,"fractional_shares"?: boolean,"holdings_delay_days"?: number,"holdings_visibility"?: Database["public"]['Enums']["visibility"],"id"?: never,"initial_deadline": string,"initial_price_mode"?: Database["public"]['Enums']["initial_price_mode"],"launch_date": string,"leaderboard_public"?: boolean,"max_fill_delay_days"?: number,"max_holdings"?: number,"max_position_weight"?: number | null,"max_stale_days"?: number,"min_daily_value_usd"?: number,"min_risk_observations"?: number,"risk_penalty_lambda"?: number,"starting_capital"?: number,"trading_mode"?: Database["public"]['Enums']["trading_mode"],"transaction_cost_bps"?: number,"transaction_cost_cap_usd"?: number | null,"version": number,"window_price_mode"?: Database["public"]['Enums']["window_price_mode"]
                   }
                   Update: {
-                    "allow_historical_prices"?: boolean,"allowed_kinds"?: (Database["public"]['Enums']["security_kind"])[],"annualization_days"?: number,"class_delay_days"?: number,"competition_id"?: string,"created_at"?: string,"created_by"?: string | null,"end_date"?: string | null,"fractional_shares"?: boolean,"holdings_delay_days"?: number,"holdings_visibility"?: Database["public"]['Enums']["visibility"],"id"?: never,"initial_deadline"?: string,"initial_price_mode"?: Database["public"]['Enums']["initial_price_mode"],"launch_date"?: string,"leaderboard_public"?: boolean,"max_fill_delay_days"?: number,"max_holdings"?: number,"max_position_weight"?: number | null,"max_stale_days"?: number,"min_daily_value_usd"?: number,"min_risk_observations"?: number,"risk_penalty_lambda"?: number,"starting_capital"?: number,"trading_mode"?: Database["public"]['Enums']["trading_mode"],"transaction_cost_bps"?: number,"transaction_cost_cap_usd"?: number | null,"version"?: number,"window_price_mode"?: Database["public"]['Enums']["window_price_mode"]
+                    "allow_historical_prices"?: boolean,"allowed_kinds"?: (Database["public"]['Enums']["security_kind"])[],"annualization_days"?: number,"class_delay_days"?: number,"competition_id"?: string,"created_at"?: string,"created_by"?: string | null,"dividend_tax_rate"?: number,"end_date"?: string | null,"fractional_shares"?: boolean,"holdings_delay_days"?: number,"holdings_visibility"?: Database["public"]['Enums']["visibility"],"id"?: never,"initial_deadline"?: string,"initial_price_mode"?: Database["public"]['Enums']["initial_price_mode"],"launch_date"?: string,"leaderboard_public"?: boolean,"max_fill_delay_days"?: number,"max_holdings"?: number,"max_position_weight"?: number | null,"max_stale_days"?: number,"min_daily_value_usd"?: number,"min_risk_observations"?: number,"risk_penalty_lambda"?: number,"starting_capital"?: number,"trading_mode"?: Database["public"]['Enums']["trading_mode"],"transaction_cost_bps"?: number,"transaction_cost_cap_usd"?: number | null,"version"?: number,"window_price_mode"?: Database["public"]['Enums']["window_price_mode"]
                   }
                   Relationships: [
                     {
@@ -134,6 +134,44 @@ isOneToOne: false
       columns: ["competition_id"]
 isOneToOne: false
       referencedRelation: "competitions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"dividend_choices": {
+                  Row: {
+                    "chosen_at": string,"id": number,"mode": Database["public"]['Enums']["dividend_mode"],"participant_id": string,"security_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "chosen_at"?: string,"id"?: never,"mode": Database["public"]['Enums']["dividend_mode"],"participant_id": string,"security_id": string
+                  }
+                  Update: {
+                    "chosen_at"?: string,"id"?: never,"mode"?: Database["public"]['Enums']["dividend_mode"],"participant_id"?: string,"security_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "dividend_choices_participant_id_fkey"
+      columns: ["participant_id"]
+isOneToOne: false
+      referencedRelation: "participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dividend_choices_participant_id_fkey"
+      columns: ["participant_id"]
+isOneToOne: false
+      referencedRelation: "public_nav_series"
+      referencedColumns: ["participant_id"]
+    },{
+      foreignKeyName: "dividend_choices_participant_id_fkey"
+      columns: ["participant_id"]
+isOneToOne: false
+      referencedRelation: "public_performance"
+      referencedColumns: ["participant_id"]
+    },{
+      foreignKeyName: "dividend_choices_security_id_fkey"
+      columns: ["security_id"]
+isOneToOne: false
+      referencedRelation: "securities"
       referencedColumns: ["id"]
     }
                   ]
@@ -732,7 +770,7 @@ isOneToOne: false
                   ]
                 },"current_settings": {
                   Row: {
-                    "allow_historical_prices": boolean,"allowed_kinds": (Database["public"]['Enums']["security_kind"])[],"annualization_days": number,"class_delay_days": number,"competition_id": string,"created_at": string,"created_by": string | null,"end_date": string | null,"fractional_shares": boolean,"holdings_delay_days": number,"holdings_visibility": Database["public"]['Enums']["visibility"],"id": number,"initial_deadline": string,"initial_price_mode": Database["public"]['Enums']["initial_price_mode"],"launch_date": string,"leaderboard_public": boolean,"max_fill_delay_days": number,"max_holdings": number,"max_position_weight": number | null,"max_stale_days": number,"min_daily_value_usd": number,"min_risk_observations": number,"risk_penalty_lambda": number,"starting_capital": number,"trading_mode": Database["public"]['Enums']["trading_mode"],"transaction_cost_bps": number,"transaction_cost_cap_usd": number | null,"version": number,"window_price_mode": Database["public"]['Enums']["window_price_mode"]
+                    "allow_historical_prices": boolean,"allowed_kinds": (Database["public"]['Enums']["security_kind"])[],"annualization_days": number,"class_delay_days": number,"competition_id": string,"created_at": string,"created_by": string | null,"dividend_tax_rate": number,"end_date": string | null,"fractional_shares": boolean,"holdings_delay_days": number,"holdings_visibility": Database["public"]['Enums']["visibility"],"id": number,"initial_deadline": string,"initial_price_mode": Database["public"]['Enums']["initial_price_mode"],"launch_date": string,"leaderboard_public": boolean,"max_fill_delay_days": number,"max_holdings": number,"max_position_weight": number | null,"max_stale_days": number,"min_daily_value_usd": number,"min_risk_observations": number,"risk_penalty_lambda": number,"starting_capital": number,"trading_mode": Database["public"]['Enums']["trading_mode"],"transaction_cost_bps": number,"transaction_cost_cap_usd": number | null,"version": number,"window_price_mode": Database["public"]['Enums']["window_price_mode"]
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1030,6 +1068,20 @@ isOneToOne: false
               "avg_daily_value_usd": number,"currency": string,"eligible": boolean,"exchange_name": string,"id": string,"kind": string,"last_price": number,"market_cap_usd": number,"mic": string,"name": string,"price_at": string,"price_currency": string,"symbol": string,"total": number
             }[]
                            },
+"set_dividend_choice":
+{ Args: { "p_competition_id": string,"p_mode": Database["public"]['Enums']["dividend_mode"],"p_security_id": string }; Returns: {
+              "chosen_at": string,
+"id": number,
+"mode": Database["public"]['Enums']["dividend_mode"],
+"participant_id": string,
+"security_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "dividend_choices"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "submit_initial_portfolio":
 { Args: { "p_allocations": Json,"p_competition_id": string }; Returns: {
               "amount_usd": number | null,
@@ -1082,7 +1134,7 @@ isOneToOne: false
       } }
           }
           Enums: {
-            "action_kind": "SPLIT"|"DIVIDEND","initial_price_mode": "PREVIOUS_FRIDAY_CLOSE"|"NEXT_CLOSE","ledger_kind": "INITIAL_CAPITAL"|"BUY"|"SELL"|"FEE"|"DIVIDEND_REINVEST"|"DIVIDEND_RESIDUAL_CASH"|"DIVIDEND_CASH"|"SPLIT","order_kind": "INITIAL"|"WINDOW"|"CONTINUOUS","order_side": "BUY"|"SELL","order_status": "PENDING"|"ACCEPTED"|"EXECUTED"|"REJECTED"|"CANCELLED","participant_status": "PENDING"|"APPROVED"|"WITHDRAWN","security_kind": "EQUITY"|"ETF"|"LEVERAGED_ETF"|"FUND","snapshot_status": "FINAL"|"PROVISIONAL","trading_mode": "WINDOWS"|"CONTINUOUS","visibility": "PRIVATE"|"AFTER_WINDOW"|"PUBLIC"|"DELAYED","window_price_mode": "NEXT_CLOSE"|"DESIGNATED_DAY_CLOSE"
+            "action_kind": "SPLIT"|"DIVIDEND","dividend_mode": "REINVEST"|"CASH","initial_price_mode": "PREVIOUS_FRIDAY_CLOSE"|"NEXT_CLOSE","ledger_kind": "INITIAL_CAPITAL"|"BUY"|"SELL"|"FEE"|"DIVIDEND_REINVEST"|"DIVIDEND_RESIDUAL_CASH"|"DIVIDEND_CASH"|"SPLIT","order_kind": "INITIAL"|"WINDOW"|"CONTINUOUS","order_side": "BUY"|"SELL","order_status": "PENDING"|"ACCEPTED"|"EXECUTED"|"REJECTED"|"CANCELLED","participant_status": "PENDING"|"APPROVED"|"WITHDRAWN","security_kind": "EQUITY"|"ETF"|"LEVERAGED_ETF"|"FUND","snapshot_status": "FINAL"|"PROVISIONAL","trading_mode": "WINDOWS"|"CONTINUOUS","visibility": "PRIVATE"|"AFTER_WINDOW"|"PUBLIC"|"DELAYED","window_price_mode": "NEXT_CLOSE"|"DESIGNATED_DAY_CLOSE"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1202,7 +1254,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "action_kind": ["SPLIT", "DIVIDEND"],"initial_price_mode": ["PREVIOUS_FRIDAY_CLOSE", "NEXT_CLOSE"],"ledger_kind": ["INITIAL_CAPITAL", "BUY", "SELL", "FEE", "DIVIDEND_REINVEST", "DIVIDEND_RESIDUAL_CASH", "DIVIDEND_CASH", "SPLIT"],"order_kind": ["INITIAL", "WINDOW", "CONTINUOUS"],"order_side": ["BUY", "SELL"],"order_status": ["PENDING", "ACCEPTED", "EXECUTED", "REJECTED", "CANCELLED"],"participant_status": ["PENDING", "APPROVED", "WITHDRAWN"],"security_kind": ["EQUITY", "ETF", "LEVERAGED_ETF", "FUND"],"snapshot_status": ["FINAL", "PROVISIONAL"],"trading_mode": ["WINDOWS", "CONTINUOUS"],"visibility": ["PRIVATE", "AFTER_WINDOW", "PUBLIC", "DELAYED"],"window_price_mode": ["NEXT_CLOSE", "DESIGNATED_DAY_CLOSE"]
+            "action_kind": ["SPLIT", "DIVIDEND"],"dividend_mode": ["REINVEST", "CASH"],"initial_price_mode": ["PREVIOUS_FRIDAY_CLOSE", "NEXT_CLOSE"],"ledger_kind": ["INITIAL_CAPITAL", "BUY", "SELL", "FEE", "DIVIDEND_REINVEST", "DIVIDEND_RESIDUAL_CASH", "DIVIDEND_CASH", "SPLIT"],"order_kind": ["INITIAL", "WINDOW", "CONTINUOUS"],"order_side": ["BUY", "SELL"],"order_status": ["PENDING", "ACCEPTED", "EXECUTED", "REJECTED", "CANCELLED"],"participant_status": ["PENDING", "APPROVED", "WITHDRAWN"],"security_kind": ["EQUITY", "ETF", "LEVERAGED_ETF", "FUND"],"snapshot_status": ["FINAL", "PROVISIONAL"],"trading_mode": ["WINDOWS", "CONTINUOUS"],"visibility": ["PRIVATE", "AFTER_WINDOW", "PUBLIC", "DELAYED"],"window_price_mode": ["NEXT_CLOSE", "DESIGNATED_DAY_CLOSE"]
           }
         }
 } as const

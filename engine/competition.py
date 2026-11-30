@@ -22,7 +22,8 @@ from .execution import capital_timestamp, execute_batch, execute_continuous, exp
 from .leaderboard import LeaderboardRow, build_leaderboard
 from .ledger import EntryKind, Ledger, LedgerEntry, PortfolioState
 from .marketdata import MarketData
-from .models import DataException, Execution, Order, OrderKind, OrderSide, OrderStatus, TradingWindow
+from .models import (DataException, DividendMode, Execution, Order, OrderKind, OrderSide, OrderStatus,
+                     TradingWindow)
 from .money import ZERO, cents_down
 from .orders import OrderRequest, validate_order
 from .settings import CompetitionSettings, TradingMode
@@ -70,6 +71,8 @@ class Competition:
         self._idempotency: dict[tuple[str, str], str] = {}
         self._seq = 0  # last order sequence number
         self._forced: set[tuple[str, date]] = set()
+        # (participant, security) -> [(chosen_at, mode)], oldest first. No entry = REINVEST.
+        self.dividend_choices: dict[tuple[str, str], list[tuple[datetime, DividendMode]]] = {}
         self.inception = inception_date(settings)
         self.benchmark_ids: set[str] = set()  # system participants holding an index ETF; never ranked
         if benchmark_security_id:
@@ -91,6 +94,7 @@ class Competition:
         orders: list[Order],
         snapshots: dict[tuple[str, date], NavSnapshot],
         benchmark_ids: Iterable[str] | str | None = (),
+        dividend_choices: Iterable[tuple[str, str, datetime, DividendMode]] = (),
     ) -> "Competition":
         """Rebuild a competition from stored records (used by the database job)."""
         comp = cls(settings, market, windows)
@@ -101,7 +105,27 @@ class Competition:
         comp._idempotency = {(o.participant_id, o.idempotency_key): o.id for o in orders if o.idempotency_key}
         comp.snapshots = dict(snapshots)
         comp._seq = max((o.seq for o in orders), default=0)
+        for pid, sec, at, mode in dividend_choices:
+            comp.set_dividend_choice(pid, sec, mode, at)
         return comp
+
+    # ---- dividend choice ---------------------------------------------------------------------
+    def set_dividend_choice(self, participant_id: str, security_id: str, mode: DividendMode, at: datetime) -> None:
+        """Record a choice (REINVEST or CASH) for one security, from moment `at` on."""
+        hist = self.dividend_choices.setdefault((participant_id, security_id), [])
+        hist.append((require_utc(at), DividendMode(mode)))
+        hist.sort(key=lambda x: x[0])
+
+    def dividend_mode(self, participant_id: str, security_id: str, at: datetime) -> DividendMode:
+        """The choice in force for a dividend whose ex-date close is `at`: the last one made strictly
+        before it. Benchmarks always reinvest."""
+        if participant_id in self.benchmark_ids:
+            return DividendMode.REINVEST
+        mode = DividendMode.REINVEST
+        for chosen_at, m in self.dividend_choices.get((participant_id, security_id), []):
+            if chosen_at < at:
+                mode = m
+        return mode
 
     # ---- participants ------------------------------------------------------------------------
     def register_participant(self, participant_id: str, name: str) -> None:
@@ -244,7 +268,9 @@ class Competition:
                        if o.participant_id == pid and o.status == OrderStatus.ACCEPTED]
             if waiting:
                 cap = min(cap, min(o.submitted_at.date() for o in waiting) - timedelta(days=1))
-            result.exceptions += apply_corporate_actions(self.ledger, pid, self.market, cap)
+            result.exceptions += apply_corporate_actions(
+                self.ledger, pid, self.market, cap, self.settings.dividend_tax_rate,
+                lambda sec, at, pid=pid: self.dividend_mode(pid, sec, at))
 
         # 3. valuations (backfill + recompute days touched by new ledger entries)
         days = [x for x in global_trading_days(self.inception, d)]

@@ -54,11 +54,14 @@ This document describes how the engine (`engine/`) calculates everything. Organi
 - If no execution price arrives within 5 trading days after the window closes, the order is rejected and admins are alerted.
 
 ## Dividends and splits
-- Dividends are **automatically reinvested** in the same security at the ex-date close, for everyone. The price drop on the ex-date is exactly offset, so there is no artificial gain or loss.
+- **Tax:** `dividend_tax_rate` (default **15%**, the usual tax-treaty rate on dividends) is withheld from every dividend, for everyone **including the benchmarks**. Locked once the competition has started (a dividend is recorded once, never recalculated). On the ex-date the value therefore drops by exactly the tax.
+- **Choice per holding** (decided 2026-11-30): the net dividend is **reinvested** in the same security at the ex-date close (the default), or **paid as USD cash**. Benchmarks always reinvest.
+  - The choice that counts is the last one made **strictly before the ex-date close** (server clock). The result is the same whenever the job runs, and nobody can switch after seeing later prices.
+  - Choices are a history (append-only table `dividend_choices`) and private: only the student and the organizers can read them.
   - Entitlement: shares held at the end of the day *before* the ex-date. Buying at the ex-date close does not earn the dividend. Selling at the ex-date close does.
-  - If you sold the entire position at the ex-date close, the dividend is paid in USD cash instead, so a sold position is never recreated.
-  - Reinvested shares are fractional (8 decimals). The tiny leftover goes to cash.
-  - Dividends are **gross**: withholding taxes are ignored.
+  - If you sold the entire position at the ex-date close, the dividend is paid in USD cash whatever the choice, so a sold position is never recreated.
+  - Reinvested shares are fractional (8 decimals, rounded down; no fee). The tiny leftover goes to cash. Cash is rounded down to the cent.
+  - Dividends recorded before 30 Nov 2026 (2 in the trial) were gross; they are not changed.
 - Splits multiply the shares you hold. The value doesn't change.
 - Each dividend or split is recorded once per participant. Re-running the daily job can never pay it twice.
 - The provider's dividend-adjusted close is used only as a **cross-check**: a mismatch above 0.5% raises an admin alert.

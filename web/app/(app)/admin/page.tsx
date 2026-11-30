@@ -184,7 +184,7 @@ async function SettingsTab({ competitionId }: { competitionId: string }) {
     allow_historical_prices: s.allow_historical_prices, max_stale_days: s.max_stale_days, max_fill_delay_days: s.max_fill_delay_days,
     risk_penalty_lambda: s.risk_penalty_lambda, min_risk_observations: s.min_risk_observations, annualization_days: s.annualization_days,
     allowed_kinds: s.allowed_kinds, holdings_visibility: s.holdings_visibility, holdings_delay_days: s.holdings_delay_days, class_delay_days: s.class_delay_days, leaderboard_public: s.leaderboard_public,
-    min_daily_value_usd: s.min_daily_value_usd,
+    min_daily_value_usd: s.min_daily_value_usd, dividend_tax_rate: s.dividend_tax_rate,
   };
   const num = (name: keyof typeof original, label: string, hint?: string, step = "any") => (
     <Field label={label} htmlFor={name} hint={hint}>
@@ -214,6 +214,7 @@ async function SettingsTab({ competitionId }: { competitionId: string }) {
               <input id="initial_deadline" name="initial_deadline" type="datetime-local" defaultValue={toLocalInput(s.initial_deadline)} className={field.input} />
             </Field>
             {num("starting_capital", "Starting capital (USD)")}
+            {num("dividend_tax_rate", "Dividend tax", "A fraction: 0.15 = 15% withheld from every dividend, benchmarks included.")}
             <Field label="Trading" htmlFor="trading_mode">
               <select id="trading_mode" name="trading_mode" defaultValue={s.trading_mode ?? "CONTINUOUS"} className={field.input}>
                 <option value="CONTINUOUS">Any time (fills at each market&apos;s next close)</option>

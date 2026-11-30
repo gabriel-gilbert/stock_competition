@@ -181,6 +181,14 @@ export const getOrders = cache(async (participantId: string): Promise<OrderWithF
   return (data ?? []) as unknown as OrderWithFill[];
 });
 
+/** My dividend choice per security (latest one; no entry = REINVEST). Private: only the student and organizers can read it. */
+export const getDividendChoices = cache(async (participantId: string) => {
+  const sb = await supabaseServer();
+  const { data } = await sb.from("dividend_choices").select("security_id, mode, chosen_at, id")
+    .eq("participant_id", participantId).order("chosen_at").order("id");
+  return new Map((data ?? []).map((r) => [r.security_id, r.mode as string]));
+});
+
 export const getCorporateEntries = cache(async (participantId: string) => {
   const sb = await supabaseServer();
   const { data } = await sb.from("ledger_entries").select("*")
