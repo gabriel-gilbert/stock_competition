@@ -2,6 +2,13 @@
 
 Newest entries first.
 
+## 2026-12-05 · branch: fix/website-speed
+- Investigated "the website is slow". Cause: Vercel ran the server code in Washington (`iad1`, its default) while the database is in Singapore, so each of the ~8 database steps of a page crossed the Pacific. Measured: live home page 2.8 s to first byte vs 1.05 s for a static file; database time itself under 5 ms for the dashboard's queries.
+- Fix: `web/vercel.json` runs the server code in Singapore (`sin1`, free on Hobby); the dashboard loads only the benchmark lines, not every student's full history (which grows daily).
+- Found, not fixed yet: the security search (`search_securities`) takes 0.15-0.4 s warm, up to 1 s cold (the search word arrives as a parameter, so the index is skipped; "browse all" sorts all 32,000 securities).
+- Tests: 36 unit, 29 browser.
+- Next: merge with the user's OK, then re-time the live site; decide on the search fix.
+
 ## 2026-11-30 (afternoon) · branches: feature/min-volume, feature/dividend-tax, feature/holdings-gains (all merged)
 - Minimum volume: buys need USD 1M average daily traded value (organizer setting); counted first: 11% of stocks, 60% of ETFs would go. London `0xxx.L` copies removed (456), 0QZI.L blocked.
 - Dividends: 15% tax for everyone (benchmarks too), locked after launch; Reinvest/Cash switch per holding on the Portfolio page (private history).
