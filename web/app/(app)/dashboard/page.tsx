@@ -21,7 +21,7 @@ export default async function Dashboard() {
   const now = new Date();
   const me = comp.participant;
   const [settings, windows, board, series, chosen, klass] = await Promise.all([
-    getSettings(comp.id), getWindows(comp.id), getLeaderboard(comp.id), getCompetitionSeries(comp.id), getChosenBenchmarks(),
+    getSettings(comp.id), getWindows(comp.id), getLeaderboard(comp.id), getCompetitionSeries(comp.id, true), getChosenBenchmarks(),
     getClassPerformance(comp.id),
   ]);
 
