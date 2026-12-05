@@ -133,12 +133,18 @@ export const getNavSeries = cache(async (participantId: string) => {
 
 export type SeriesPoint = { date: string; nav: string; cumulative_return: string | null; status: string };
 
-/** Everyone's value history in this competition (performance only, never holdings). */
-export const getCompetitionSeries = cache(async (competitionId: string) => {
+/** Everyone's value history in this competition (performance only, never holdings).
+ *  `benchmarksOnly`: just the market benchmarks' lines, for pages that don't chart classmates
+ *  (the full history grows by one row per student per day). */
+export const getCompetitionSeries = cache(async (competitionId: string, benchmarksOnly = false) => {
   const sb = await supabaseServer();
-  const rows = await all((from, to) => sb.from("public_nav_series")
-    .select("participant_id, display_name, is_benchmark, date, nav, cumulative_return, status")
-    .eq("competition_id", competitionId).order("date").order("participant_id").range(from, to));
+  const rows = await all((from, to) => {
+    let q = sb.from("public_nav_series")
+      .select("participant_id, display_name, is_benchmark, date, nav, cumulative_return, status")
+      .eq("competition_id", competitionId);
+    if (benchmarksOnly) q = q.eq("is_benchmark", true);
+    return q.order("date").order("participant_id").range(from, to);
+  });
   const by = new Map<string, { id: string; name: string; isBenchmark: boolean; points: SeriesPoint[] }>();
   for (const r of rows) {
     if (!r.participant_id || !r.date) continue;

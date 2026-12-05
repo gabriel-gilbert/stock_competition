@@ -85,6 +85,7 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 - A deliberate-bug check needs a scenario where the rule matters: the demo's only sells sold whole positions, so "a sell keeps its full cost" went unnoticed until a partial-sale test was added.
 - Browser tests commit data (choices, quotes) to the local database: database tests must filter by their own competition or use unique ids (`uuid`), or they pass alone and fail in the full run.
 - Undo a deliberate bug by restoring the saved file content, never with `git checkout` on uncommitted work (it would throw the real changes away).
+- Vercel runs server code in Washington (`iad1`) unless told otherwise, far from a Singapore database: every query cost ~0.2 s. The `x-vercel-id` response header shows the region (`cdg1::iad1::…` = entered in Paris, ran in Washington).
 - `pg_get_functiondef` never prints the default SECURITY INVOKER; a mutation script must insert SECURITY DEFINER rather than search for INVOKER.
 
 ## Current state
@@ -166,3 +167,4 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 | 2026-11-30 | Dividend tax 15% for everyone incl. benchmarks, locked after launch; Reinvest (default) or Cash per holding, private; the choice made before the ex-date close counts | User's choice; 15% is the usual treaty rate; fair comparison with the ETF benchmarks; deterministic |
 | 2026-11-30 | Gain since purchase = value - average cost (database `holding_costs`, own ledger only); reinvested dividends count as a purchase; includes FX | User's request; display figures computed by the database like the class portfolio |
 | 2026-11-30 | Portfolio pie: 4 largest holdings + Other + Cash, colours validated with the dataviz checker | User asked for a pie; more slices become unreadable and indistinguishable |
+| 2026-12-05 | Vercel functions run in Singapore (`sin1`, `web/vercel.json`) | Same region as the Supabase database; also closest to the students in Shanghai |
