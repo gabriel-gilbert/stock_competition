@@ -26,9 +26,11 @@ export async function proxy(request: NextRequest) {
       },
     },
   );
-  const { data } = await supabase.auth.getUser();
+  // getClaims refreshes an expired session (new cookies via setAll) and checks the token's signature
+  // locally with the project's public key, so most clicks need no call to the login server.
+  const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
-  if (!data.user && !isPublic(path)) {
+  if (!data?.claims?.sub && !isPublic(path)) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;

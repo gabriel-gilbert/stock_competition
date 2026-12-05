@@ -53,10 +53,17 @@ async function all<R>(page: (from: number, to: number) => PromiseLike<{ data: R[
   }
 }
 
-export const getUser = cache(async () => {
+export type SessionUser = { id: string; email: string | undefined };
+
+/** The logged-in user, from their login token. getClaims checks the token's signature here with the
+ *  project's public key (cached for 10 minutes) instead of asking the login server on every page.
+ *  The database still checks the same token itself before returning any row. */
+export const getUser = cache(async (): Promise<SessionUser | null> => {
   const sb = await supabaseServer();
-  const { data } = await sb.auth.getUser();
-  return data.user;
+  const { data } = await sb.auth.getClaims();
+  const claims = data?.claims;
+  if (!claims?.sub || claims.role !== "authenticated") return null;
+  return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : undefined };
 });
 
 /** The competitions this user takes part in or organizes. */

@@ -2,6 +2,13 @@
 
 Newest entries first.
 
+## 2026-12-05 (afternoon) · branch: fix/faster-search-and-login
+- Security search rewritten (migration 20261205000001): same results in the same order (224 searches compared to the old version on the full 30,866-security catalog), only the filters asked for are in the query so the trigram indexes are used; company size by GROUP BY and a top-N sort instead of window functions. Local timings: 3+ letters 65 ms -> 1-5 ms; one letter 170 -> 72 ms; browse all 150 -> 54 ms (online is ~2.5x slower).
+- Login check: `getClaims` instead of `getUser` in `proxy.ts` and `getUser()`: the token's signature is checked on the website server with the project's public key (ES256, cached 10 min), no call to the login server on each click. Checked: a token with changed contents or a bad signature is sent to /login.
+- New test (company ranked by its largest listing, home market first, type filter, total and paging); deliberate-bug checks 10/10 (3 were missed before the test).
+- Mistake: `python -m engine.db.local_env` (run for the browser tests) replaced the online `DATABASE_URL` in `.env` with the local one; and a command meant to show only the database host printed the start of the old password. The user is changing the database password anyway.
+- Tests: 313 Python, 36 unit, 29 browser.
+
 ## 2026-12-05 · branch: fix/website-speed
 - Investigated "the website is slow". Cause: Vercel ran the server code in Washington (`iad1`, its default) while the database is in Singapore, so each of the ~8 database steps of a page crossed the Pacific. Measured: live home page 2.8 s to first byte vs 1.05 s for a static file; database time itself under 5 ms for the dashboard's queries.
 - Fix: `web/vercel.json` runs the server code in Singapore (`sin1`, free on Hobby); the dashboard loads only the benchmark lines, not every student's full history (which grows daily).

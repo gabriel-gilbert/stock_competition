@@ -86,6 +86,9 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 - Browser tests commit data (choices, quotes) to the local database: database tests must filter by their own competition or use unique ids (`uuid`), or they pass alone and fail in the full run.
 - Undo a deliberate bug by restoring the saved file content, never with `git checkout` on uncommitted work (it would throw the real changes away).
 - Vercel runs server code in Washington (`iad1`) unless told otherwise, far from a Singapore database: every query cost ~0.2 s. The `x-vercel-id` response header shows the region (`cdg1::iad1::…` = entered in Paris, ran in Washington).
+- `python -m engine.db.local_env` overwrites `DATABASE_URL` in `.env` with the local one: an online URL kept there is lost. Keep the online one elsewhere (password manager).
+- Never print a connection string through `sed` to "show only the host": special characters can break the pattern and print the password. Use Python's `urllib.parse.urlsplit(url).hostname`.
+- A search parameter inside `(p = '' or name ilike ...)` in a SQL function hides the value from the planner: indexes are skipped. Build only the needed conditions and `EXECUTE ... USING` (values never pasted into the SQL).
 - `pg_get_functiondef` never prints the default SECURITY INVOKER; a mutation script must insert SECURITY DEFINER rather than search for INVOKER.
 
 ## Current state
@@ -100,7 +103,8 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
   - Buys need USD 1M average daily traded value (`min_daily_value_usd`, from the morning catalog; no figure = allowed); London `0xxx.L` copies removed (0QZI.L kept for history, blocked).
   - Dividends: 15% tax for everyone incl. benchmarks (`dividend_tax_rate`, locked after launch); each student chooses Reinvest (default) or Cash per holding (private, append-only `dividend_choices`; the last choice before the ex-date close counts).
   - Dashboard: Portfolio mix pie, "since purchase" gains (% <-> $), "Class" in Compare with. Portfolio: Since purchase and Last close columns (`holding_costs`, `price_changes`).
-  - Tests: 312 Python (plus 11 live checks), 36 unit and 29 browser tests.
+  - Website in Singapore next to the database; faster security search and login check (5 Dec).
+  - Tests: 313 Python (plus 11 live checks), 36 unit and 29 browser tests.
 - **In progress:** the trial with one organizer and two players.
 - **Next:** check after the 1 Dec 00:30 UTC run that the catalog stored the daily traded values (`security_quotes.avg_daily_value_usd`) and that `keep-jobs-enabled` is green; the user copies `BACKUP_PASSPHRASE` from `.env` into a password manager; the user changes the database password (letters and digits only) in Supabase, `.env` and the GitHub secret, and removes the old `DATABASE_URL` from the terminal profile; the Fudan/EMF logo file.
 
@@ -168,3 +172,4 @@ Local demo logins: `alice@demo.local` … `divya@demo.local`, `admin1@demo.local
 | 2026-11-30 | Gain since purchase = value - average cost (database `holding_costs`, own ledger only); reinvested dividends count as a purchase; includes FX | User's request; display figures computed by the database like the class portfolio |
 | 2026-11-30 | Portfolio pie: 4 largest holdings + Other + Cash, colours validated with the dataviz checker | User asked for a pie; more slices become unreadable and indistinguishable |
 | 2026-12-05 | Vercel functions run in Singapore (`sin1`, `web/vercel.json`) | Same region as the Supabase database; also closest to the students in Shanghai |
+| 2026-12-05 | The website identifies the user with `getClaims` (signature checked locally with the project's public key) instead of `getUser` (a call to the login server) | One login-server call less per click; the database checks the same token itself; a logged-out token stays readable until it expires (1 h), as it already did for the database |

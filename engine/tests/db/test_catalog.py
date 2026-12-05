@@ -193,3 +193,27 @@ def test_search_ranks_exact_symbol_then_size_with_the_home_listing_first(fx):
     tradable = [r["symbol"] for r in fx.execute(
         "select * from public.search_securities('zzsam', 'YAHOO', null, null, array['EQUITY'])")]
     assert tradable == ["ZZSAM.KS"]  # blocked listing and ETF (type not allowed here) are not offered
+
+
+def test_search_ranks_companies_by_their_largest_listing_and_filters_by_type(conn):
+    for mic, name, tz in [("XNYS", "NYSE", "America/New_York"), ("XLON", "London", "Europe/London")]:
+        conn.execute("insert into public.exchanges (mic, name, tz, close_time) values (%s, %s, %s, '16:00') "
+                     "on conflict do nothing", [mic, name, tz])
+    rows = [  # id, symbol, mic, name, kind, market cap in USD
+        ("XNYS:ZZQBIG", "ZZQBIG", "XNYS", "ZZQ Big Co", "EQUITY", 10),       # home listing, small figure...
+        ("XLON:ZZQBIG", "ZZQBIG.L", "XLON", "ZZQ Big Co", "EQUITY", 900),   # ...its London listing is the large one
+        ("XNYS:ZZQMID", "ZZQMID", "XNYS", "ZZQ Mid Co", "EQUITY", 500),
+        ("XNYS:ZZQFND", "ZZQFND", "XNYS", "ZZQ Fund", "ETF", None),
+    ]
+    for sid, sym, mic, name, kind, cap in rows:
+        conn.execute("insert into public.securities (id, symbol, mic, currency, name, kind) values (%s, %s, %s, 'USD', %s, %s)",
+                     [sid, sym, mic, name, kind])
+        conn.execute("insert into public.security_quotes (security_id, market_cap_usd) values (%s, %s)", [sid, cap])
+    got = [r["id"] for r in conn.execute("select * from public.search_securities('zzq')")]
+    # Big Co ranks by its largest listing (900 > 500), with its home market first; no figure last
+    assert got == ["XNYS:ZZQBIG", "XLON:ZZQBIG", "XNYS:ZZQMID", "XNYS:ZZQFND"]
+    etfs = [r["id"] for r in conn.execute("select * from public.search_securities('zzq', 'YAHOO', 'ETF')")]
+    assert etfs == ["XNYS:ZZQFND"]
+    # the total counts every match, not just the page; a later page continues the same order
+    page2 = conn.execute("select * from public.search_securities('zzq', 'YAHOO', null, null, null, 2, 2)").fetchall()
+    assert [r["id"] for r in page2] == ["XNYS:ZZQMID", "XNYS:ZZQFND"] and all(r["total"] == 4 for r in page2)
